@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Encoder/Decoder</title>
+  <style>
+    :root {
+      --bs-blue: #0d6efd; --bs-indigo: #6610f2; --bs-purple: #6f42c1;
+      --bs-pink: #d63384; --bs-red: #dc3545; --bs-orange: #fd7e14;
+      --bs-yellow: #ffc107; --bs-green: #198754; --bs-teal: #20c997;
+      --bs-cyan: #0dcaf0; --bs-white: #fff; --bs-gray: #6c757d;
+      --bs-gray-dark: #343a40;
+      --bs-primary: #6f42c1; --bs-secondary: #6c757d;
+      --bs-success: #198754; --bs-info: #0dcaf0; --bs-warning: #ffc107;
+      --bs-danger: #dc3545; --bs-light: #f8f9fa; --bs-dark: #212529;
+      --bs-font-sans-serif: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box }
+    body { margin: 0; font-family: var(--bs-font-sans-serif); font-size: 1rem; font-weight: 400; line-height: 1.5; color: #212529; background-color: #fff; transition: background-color 0.3s, color 0.3s; }
+    body.light-theme { background-color: #f8f9fa; color: #212529; }
+    body.dark-theme { background-color: #212529; color: #f8f9fa; }
+    .container, .container-fluid { max-width: 1320px; padding-right: 15px; padding-left: 15px; margin-right: auto; margin-left: auto; }
+    h1 { font-size: calc(1.375rem + 1.5vw); margin-top: 0; margin-bottom: .5rem; font-weight: 500; line-height: 1.2; }
+    h2 { font-size: calc(1.325rem + .9vw) }
+    h3 { font-size: calc(1.3rem + .6vw) }
+    p { margin-top: 0; margin-bottom: 1rem; }
+    ul, ol { padding-left: 2rem; margin-top: 0; margin-bottom: 1rem; }
+    .nav { display: flex; flex-wrap: wrap; padding-left: 0; margin-bottom: 0; list-style: none }
+    .nav-link { display: block; padding: .5rem 1rem; color: var(--bs-primary); text-decoration: none; transition: color .15s ease-in-out, background-color .15s ease-in-out, border-color .15s ease-in-out; cursor: pointer; }
+    body.dark-theme .nav-link { color: #a78bfa; }
+    .nav-tabs { border-bottom: 1px solid #dee2e6; border-radius: .25rem .25rem 0 0; margin-bottom: 1rem; }
+    body.dark-theme .nav-tabs { background-color: #343a40; border-bottom-color: #495057; }
+    .nav-tabs .nav-link { margin-bottom: -1px; border: 1px solid transparent; border-top-left-radius: .25rem; border-top-right-radius: .25rem; font-weight: 500; }
+    .nav-tabs .nav-link:hover { color: #5a32a3; }
+    .nav-tabs .nav-link.active { color: #495057; background-color: #fff; border-color: #dee2e6 #dee2e6 #fff; }
+    body.dark-theme .nav-tabs .nav-link.active { color: #f8f9fa; background-color: #343a40; border-color: #495057 #495057 #343a40; }
+    .tab-content>.tab-pane { display: none }
+    .tab-content>.active { display: block }
+    .tab-pane { background-color: #fff; border-radius: 0 0 .25rem .25rem; padding: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    body.dark-theme .tab-pane { background-color: #343a40; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+    .form-control { display: block; width: 100%; padding: .375rem .75rem; font-size: 1rem; font-weight: 400; line-height: 1.5; color: #212529; background-color: #fff; background-clip: padding-box; border: 1px solid #ced4da; border-radius: .25rem; transition: border-color .15s ease-in-out, box-shadow .15s ease-in-out; }
+    body.dark-theme .form-control { background-color: #495057; color: #f8f9fa; border-color: #6c757d; }
+    .form-control:focus { color: #212529; background-color: #fff; border-color: #a78bfa; outline: 0; box-shadow: 0 0 0 .25rem rgba(111,66,193,.25); }
+    textarea.form-control { min-height: 100px; resize: vertical; }
+    .btn { display: inline-block; font-weight: 400; line-height: 1.5; color: #212529; text-align: center; text-decoration: none; vertical-align: middle; cursor: pointer; -webkit-user-select: none; user-select: none; background-color: transparent; border: 1px solid transparent; padding: .375rem .75rem; font-size: 1rem; border-radius: .25rem; transition: color .15s ease-in-out, background-color .15s ease-in-out, border-color .15s ease-in-out, box-shadow .15s ease-in-out; }
+    .btn-primary { color: #fff; background-color: var(--bs-primary); border-color: var(--bs-primary); }
+    .btn-primary:hover { color: #fff; background-color: #5a32a3; border-color: #5a32a3; }
+    .btn-outline-primary { color: var(--bs-primary); border-color: var(--bs-primary); }
+    .btn-outline-primary:hover { color: #fff; background-color: var(--bs-primary); border-color: var(--bs-primary); }
+    .btn-outline-secondary { color: #6c757d; border-color: #6c757d; }
+    body.dark-theme .btn-outline-secondary { color: #adb5bd; border-color: #adb5bd; }
+    .btn-outline-secondary:hover { color: #fff; background-color: #6c757d; border-color: #6c757d; }
+    .btn-outline-success { color: var(--bs-success); border-color: var(--bs-success); }
+    .btn-outline-success:hover { color: #fff; background-color: var(--bs-success); border-color: var(--bs-success); }
+    .btn-warning { color: #fff; background-color: var(--bs-orange); border-color: var(--bs-orange); }
+    .mt-2 { margin-top: .5rem !important }
+    .mb-3 { margin-bottom: 1rem !important }
+    .d-flex { display: flex }
+    .justify-content-between { justify-content: space-between }
+    label { font-weight: 500 }
+    body.dark-theme label { color: #f8f9fa; }
+    small { display: block; margin-top: .25rem; color: #6c757d; }
+    .copy-button { margin-top: 0.5rem; }
+    .language-switcher, .theme-switcher { margin-bottom: 1rem; }
+    .key-section { background: rgba(25,135,84,0.1); border: 1px solid rgba(25,135,84,0.3); border-radius: .5rem; padding: 1rem; margin-bottom: 1rem; }
+    body.dark-theme .key-section { background: rgba(25,135,84,0.15); }
+    .top-bar { display: flex; justify-content: space-between; margin-bottom: 1rem; }
+    @media (min-width:1200px) { .container { max-width: 1140px } }
+  </style>
+</head>
+<body class="dark-theme">
+  <div class="container mt-4">
+    <div class="top-bar">
+      <div class="theme-switcher">
+        <button class="btn btn-outline-primary" id="themeToggle">Switch to Light Theme</button>
+      </div>
+      <div class="language-switcher">
+        <label for="languageSelect" class="form-label" id="languageLabel">Taal / Language:</label>
+        <select id="languageSelect" class="form-control" style="width: auto; display: inline-block;">
+          <option value="nl">Nederlands</option>
+          <option value="de">Deutsch</option>
+          <option value="en">English</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
+          <option value="ru">Русский</option>
+          <option value="zh">中文</option>
+        </select>
+      </div>
+    </div>
+    <h1 id="pageTitle">Encoder/Decoder</h1>
+    <small id="versionLabel" style="color:#6c757d;">v1</small>
+    <ul class="nav nav-tabs" id="myTab" role="tablist">
+      <li class="nav-item" role="presentation"><button class="nav-link active" id="home-tab" data-bs-toggle="tab" data-bs-target="#home" type="button" role="tab">Uitleg</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" id="encode-tab" data-bs-toggle="tab" data-bs-target="#encode" type="button" role="tab">Encoder</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" id="decode-tab" data-bs-toggle="tab" data-bs-target="#decode" type="button" role="tab">Decoder</button></li>
+    </ul>
+    <div class="tab-content" id="myTabContent">
+      <div class="tab-pane fade show active" id="home" role="tabpanel">
+        <h2 id="homeTitle">Hoe werkt deze Encoder/Decoder?</h2>
+        <p id="homeIntro"></p>
+        <h3 id="offlineTitle">Offline gebruik (zonder internet)</h3>
+        <p id="offlineText"></p>
+        <button class="btn btn-primary" onclick="downloadApp()" id="downloadAppButton">💾 Download app</button>
+        <h3 id="whatDoesItDo">Wat doet het?</h3>
+        <p id="whatDoesItDoText"></p>
+        <h3 id="howToUseEncoder">Hoe gebruik je de Encoder (tweede tabblad)?</h3>
+        <ol id="encoderSteps"></ol>
+        <h3 id="howToUseDecoder">Hoe gebruik je de Decoder (derde tabblad)?</h3>
+        <ol id="decoderSteps"></ol>
+        <h3 id="whyKey">Waarom een sleutel?</h3>
+        <p id="whyKeyText"></p>
+        <h3 id="tips">Handige tips:</h3>
+        <ul id="tipsList"></ul>
+        <p id="enjoyText"></p>
+      </div>
+      <div class="tab-pane fade" id="encode" role="tabpanel">
+        <h2 id="encoderTitle">Encoder</h2>
+        <div class="key-section">
+          <label id="keySectionLabelEncode">Sleutelbestand</label>
+          <small id="keySectionHelpEncode">Upload een tekstbestand als geheime sleutel</small>
+          <button class="btn btn-warning mb-2" onclick="generateKeyFile()" id="generateKeyButtonEncode">🔑 Genereer sleutelbestand (1000-2000KB)</button>
+          <button class="btn btn-outline-primary" onclick="document.getElementById('encodeKeyFile').click()" id="encodeKeyFileBtn">📁 Kies sleutelbestand</button>
+          <input type="file" style="display:none" id="encodeKeyFile" accept=".txt" onchange="generatedKeyText=null; document.getElementById('encodeKeyFileName').textContent = this.files[0] ? this.files[0].name : ''; document.getElementById('decodeKeyFileName').textContent = this.files[0] ? this.files[0].name : ''">
+          <span id="encodeKeyFileName" style="margin-left:0.5rem;color:#6c757d;"></span>
+        </div>
+        <div class="mb-3">
+          <label for="encodeInput" class="form-label" id="encodeInputLabel">Bericht om te versleutelen</label>
+          <textarea class="form-control" id="encodeInput" rows="4" placeholder="Typ hier je bericht..."></textarea>
+          <button class="btn btn-outline-secondary mt-2" onclick="document.getElementById('encodeFile').click()" id="encodeFileBtn">📎 Kies bestand (optioneel)</button>
+          <input type="file" style="display:none" id="encodeFile" accept="*/*" onchange="document.getElementById('encodeFileName').textContent = this.files[0] ? this.files[0].name : ''">
+          <span id="encodeFileName" style="margin-left:0.5rem;color:#6c757d;"></span>
+          <small class="form-text text-muted" id="encodeFileHelp">Of upload een bestand (afbeelding, PDF, document, etc.)</small>
+        </div>
+        <button class="btn btn-primary mb-3" onclick="doEncode()" id="encodeButton">Encode</button>
+        <div class="mb-3">
+          <label for="encodeOutput" class="form-label" id="encodeOutputLabel">Versleuteld bericht</label>
+          <textarea class="form-control" id="encodeOutput" rows="4" readonly></textarea>
+          <div class="d-flex gap-2">
+            <button class="btn btn-outline-primary copy-button" onclick="copyText('encodeOutput')" id="copyEncodeButton">Kopiëren</button>
+            <button class="btn btn-outline-secondary copy-button" onclick="clearText('encodeOutput')" id="clearEncodeButton">Wissen</button>
+          </div>
+        </div>
+      </div>
+      <div class="tab-pane fade" id="decode" role="tabpanel">
+        <h2 id="decoderTitle">Decoder</h2>
+        <div class="key-section">
+          <label id="keySectionLabelDecode">Sleutelbestand</label>
+          <button class="btn btn-outline-primary" onclick="document.getElementById('decodeKeyFile').click()" id="decodeKeyFileBtn">📁 Kies sleutelbestand</button>
+          <input type="file" style="display:none" id="decodeKeyFile" accept=".txt" onchange="generatedKeyText=null; document.getElementById('decodeKeyFileName').textContent = this.files[0] ? this.files[0].name : ''; document.getElementById('encodeKeyFileName').textContent = this.files[0] ? this.files[0].name : ''">
+          <span id="decodeKeyFileName" style="margin-left:0.5rem;color:#6c757d;"></span>
+          <small id="keySectionHelpDecode">Upload hetzelfde sleutelbestand als bij het versleutelen</small>
+        </div>
+        <div class="mb-3">
+          <label for="decodeInput" class="form-label" id="decodeInputLabel">Versleuteld bericht</label>
+          <textarea class="form-control" id="decodeInput" rows="4" placeholder="Plak hier het versleutelde bericht..."></textarea>
+        </div>
+        <button class="btn btn-primary mb-3" onclick="doDecode()" id="decodeButton">Decode</button>
+        <div class="mb-3">
+          <label for="decodeOutput" class="form-label" id="decodeOutputLabel">Ontsleuteld bericht</label>
+          <textarea class="form-control" id="decodeOutput" rows="4" readonly></textarea>
+          <div id="decodeDownloadSection" style="display: none;">
+            <button class="btn btn-outline-success mt-2" onclick="downloadDecodedFile()" id="downloadDecodeButton">Download bestand</button>
+          </div>
+          <div class="d-flex gap-2 mt-2">
+            <button class="btn btn-outline-primary copy-button" onclick="copyText('decodeOutput')" id="copyDecodeButton">Kopiëren</button>
+            <button class="btn btn-outline-secondary copy-button" onclick="clearText('decodeOutput')" id="clearDecodeButton">Wissen</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      document.querySelectorAll('[data-bs-toggle="tab"]').forEach(function (triggerEl) {
+        triggerEl.addEventListener('click', function (event) {
+          event.preventDefault();
+          const targetSelector = triggerEl.getAttribute('data-bs-target');
+          const targetEl = document.querySelector(targetSelector);
+          const tabList = triggerEl.closest('.nav-tabs');
+          tabList.querySelectorAll('.nav-link.active').forEach(function (el) { el.classList.remove('active'); });
+          document.querySelectorAll('.tab-pane.active').forEach(function (el) { el.classList.remove('show', 'active'); });
+          triggerEl.classList.add('active');
+          targetEl.classList.add('show', 'active');
+        });
+      });
+    })();
+
+    let currentLang = 'nl';
+    let decryptedFileData = null;
+    let decryptedFileName = null;
+    let generatedKeyText = null;
+    const APP_VERSION = 1;
+
+    const translations = {
+      nl: {
+        switchToLight: "Schakel naar Licht Thema", switchToDark: "Schakel naar Donker Thema",
+        languageLabel: "Taal:", pageTitle: "Encoder/Decoder",
+        homeTab: "Uitleg", encodeTab: "Encoder", decodeTab: "Decoder",
+        homeTitle: "Hoe werkt deze Encoder/Decoder?",
+        homeIntro: "Met deze website kun je geheime berichten maken en lezen. De app gebruikt de Pieter Theijssen-encryptie: een triple-layer XOR-methode waarbij de sleutel in drie delen wordt gesplitst en drie achtereenvolgende versleutelingen worden uitgevoerd. Het is een eenvoudige manier om tekst te versleutelen (onleesbaar te maken) en te ontsleutelen (weer leesbaar te maken), zolang je een geheime sleutel hebt. Hier is een simpele uitleg:",
+        whatDoesItDo: "Wat doet het?",
+        whatDoesItDoText: "Je kunt een bericht typen en met een geheime sleutel (een andere tekst) het bericht versleutelen. Het versleutelde bericht ziet eruit als wartaal, maar iemand met dezelfde sleutel kan het weer leesbaar maken. Dit is handig om berichten te sturen die alleen mensen met de sleutel kunnen begrijpen.",
+        howToUseEncoder: "Hoe gebruik je de Encoder (tweede tabblad)?",
+        encoderSteps: ["Voer je bericht in: Typ in het eerste veld het bericht dat je wilt versleutelen, bijvoorbeeld: <strong>Dit is een geheim bericht</strong>.", "Of upload een bestand: Je kunt ook een bestand uploaden (afbeelding, PDF, document, etc.) via het bestandsupload veld. Het tekstveld wordt dan automatisch leeggemaakt.", "Kies een sleutel: Upload een geheim sleutelbestand. Je kunt ook zelf een tekstbestand maken of de <strong>Genereer sleutelbestand</strong> knop gebruiken voor een willekeurige sleutel.", "Versleutel het bericht: Klik op de <strong>Encode</strong> knop. Het versleutelde bericht verschijnt in het derde veld. Dit bericht ziet er vreemd uit en kan alleen ontsleuteld worden met dezelfde sleutel.", "Kopieer het resultaat: Klik op de <strong>Kopiëren</strong> knop in het derde veld om het versleutelde bericht te kopiëren en te delen met iemand die de sleutel heeft."],
+        howToUseDecoder: "Hoe gebruik je de Decoder (derde tabblad)?",
+        decoderSteps: ["Plak het versleutelde bericht: Plak het versleutelde bericht in het eerste veld van het Decoder-tabblad.", "Voer dezelfde sleutel in: Upload hetzelfde sleutelbestand dat bij het encoderen is gebruikt.", "Ontsleutel het bericht: Klik op de <strong>Decode</strong> knop. Het originele bericht verschijnt in het derde veld.", "Download bestanden: Als je een bestand hebt gecodeerd, verschijnt er een <strong>Download bestand</strong> knop waarmee je het gedecodeerde bestand kunt downloaden met de originele bestandsnaam en extensie.", "Kopieer het resultaat: Gebruik de <strong>Kopiëren</strong> knop om het ontsleutelde bericht te kopiëren."],
+        whyKey: "Waarom een sleutel?",
+        whyKeyText: "De sleutel is als een wachtwoord. Alleen iemand die dezelfde sleutel heeft, kan het versleutelde bericht weer leesbaar maken. Zonder de sleutel is het bericht onleesbaar. Voor maximale veiligheid wordt aangeraden om langere sleutelbestanden te gebruiken (1000-2000KB). Deel het sleutelbestand veilig via een USB-stick en draai deze HTML lokaal zonder internetverbinding om te garanderen dat niemand mee kan kijken.",
+        tips: "Handige tips:",
+        tipsList: ["Gebruik sleutelbestanden (1000-2000KB) voor maximale veiligheid.", "Deel sleutelbestanden veilig via USB-stick of andere offline methoden.", "Draai deze HTML lokaal zonder internetverbinding om privacy te garanderen.", "Als je een tekstbestand gebruikt als sleutel, zorg ervoor dat beide personen hetzelfde bestand hebben.", "Het versleutelde bericht kun je kopiëren en bijvoorbeeld via e-mail of chat sturen.", "Als het decoderen niet werkt, controleer of je precies dezelfde sleutel gebruikt als bij het encoderen."],
+        offlineTitle: "Offline gebruik (zonder internet)",
+        offlineText: "Je kunt deze pagina downloaden als HTML-bestand en op een USB-stick zetten. Samen met een sleutelbestand heb je alles wat je nodig hebt om berichten te versleutelen en ontsleutelen, helemaal zonder internetverbinding. Dit is ideaal om veilig te communiceren via diverse kanalen: versleutelde berichten kun je via e-mail, chat, Telegram of andere kanalen versturen. Alleen degene met dezelfde sleutel kan ze lezen. Op deze manier kun je de USB-stick veilig persoonlijk overhandigen en daarna berichten uitwisselen via welk kanaal dan ook.",
+        enjoyText: "Veel plezier met het versturen van geheime berichten!",
+        encodeInputLabel: "Bericht om te versleutelen", encodeKeyLabel: "Geheime sleutel", encodeButton: "Encode",
+        encodeOutputLabel: "Versleuteld bericht", copyEncodeButton: "Kopiëren", clearEncodeButton: "Wissen",
+        decodeInputLabel: "Versleuteld bericht", decodeKeyLabel: "Geheime sleutel", decodeButton: "Decode",
+        decodeOutputLabel: "Ontsleuteld bericht", copyDecodeButton: "Kopiëren", clearDecodeButton: "Wissen",
+        encodeInputPlaceholder: "Typ hier je bericht...", decodeInputPlaceholder: "Plak hier het versleutelde bericht...",
+        encodeAlert: "Vul zowel een bericht als een sleutel in!", decodeAlert: "Vul zowel een versleuteld bericht als een sleutel in!",
+        decodeError: "Ongeldig versleuteld bericht of verkeerde sleutel!", copyAlert: "Tekst gekopieerd!",
+        generateKeyButton: "🔑 Genereer sleutelbestand (1000-2000KB)", generateKeySuccess: "{size}KB sleutelbestand gegenereerd!", encodeKeyFileLabel: "Kies sleutelbestand", decodeKeyFileLabel: "Kies sleutelbestand", encodeKeyFileBtn: "📁 Kies sleutelbestand", decodeKeyFileBtn: "📁 Kies sleutelbestand", encodeFileBtn: "📎 Kies bestand (optioneel)",
+        encodeFileLabel: "Kies bestand (optioneel)", encodeFileHelp: "Of upload een bestand (afbeelding, PDF, document, etc.)", downloadDecodeButton: "Download bestand",
+        keySectionLabel: "Sleutelbestand", keySectionHelp: "Upload een tekstbestand als geheime sleutel",
+        keySectionHelpSame: "Upload hetzelfde sleutelbestand als bij het versleutelen",
+        encodingError: "Fout bij het versleutelen: ",
+        fileLabel: "Bestand",
+        versionLabel: "v1",
+        downloadAppButton: "💾 Download app"
+      },
+      en: {
+        switchToLight: "Switch to Light Theme", switchToDark: "Switch to Dark Theme",
+        languageLabel: "Language:", pageTitle: "Encoder/Decoder",
+        homeTab: "Explanation", encodeTab: "Encoder", decodeTab: "Decoder",
+        homeTitle: "How does this Encoder/Decoder work?",
+        homeIntro: "This website allows you to create and read secret messages. The app uses the Pieter Theijssen encryption: a triple-layer XOR method where the key is split into three parts and three sequential encryptions are applied. It's a simple way to encrypt text and decrypt it as long as you have a secret key.",
+        whatDoesItDo: "What does it do?",
+        whatDoesItDoText: "You can type a message and use a secret key to encrypt it. The encrypted message looks like gibberish, but someone with the same key can make it readable again.",
+        howToUseEncoder: "How to use the Encoder (second tab)?",
+        encoderSteps: ["Enter your message: Type the message you want to encrypt in the first field.", "Or upload a file: You can also upload a file (image, PDF, document, etc.).", "Choose a key: Upload a secret key file. You can also use the <strong>Generate key file</strong> button for a random key.", "Encrypt the message: Click the <strong>Encode</strong> button.", "Copy the result: Click the <strong>Copy</strong> button to copy the encrypted message."],
+        howToUseDecoder: "How to use the Decoder (third tab)?",
+        decoderSteps: ["Paste the encrypted message in the first field.", "Upload the same key file that was used for encryption.", "Decrypt the message: Click the <strong>Decode</strong> button.", "Download files: If you encrypted a file, a <strong>Download file</strong> button will appear.", "Copy the result: Use the <strong>Copy</strong> button."],
+        whyKey: "Why a key?",
+        whyKeyText: "The key is like a password. Only someone with the same key can make the encrypted message readable again. For maximum security, use longer key files (1000-2000KB). Share the key file securely via USB stick.",
+        tips: "Useful tips:",
+        tipsList: ["Use key files (1000-2000KB) for maximum security.", "Share key files securely via USB or other offline methods.", "Run this HTML locally without internet for privacy.", "If decoding doesn't work, check that you're using exactly the same key."],
+        offlineTitle: "Offline use (without internet)",
+        offlineText: "You can download this page as an HTML file and put it on a USB stick. Together with a key file, you have everything you need to encrypt and decrypt messages without any internet connection. This is ideal for secure communication through various channels: encrypted messages can be sent via email, chat, Telegram or any other channel. Only the person with the same key can read them. This way you can safely hand over the USB stick in person and then exchange messages through any channel.",
+        enjoyText: "Have fun sending secret messages!",
+        encodeInputLabel: "Message to encrypt", encodeKeyLabel: "Secret key", encodeButton: "Encode",
+        encodeOutputLabel: "Encrypted message", copyEncodeButton: "Copy", clearEncodeButton: "Clear",
+        decodeInputLabel: "Encrypted message", decodeKeyLabel: "Secret key", decodeButton: "Decode",
+        decodeOutputLabel: "Decrypted message", copyDecodeButton: "Copy", clearDecodeButton: "Clear",
+        encodeInputPlaceholder: "Type your message here...", decodeInputPlaceholder: "Paste the encrypted message here...",
+        encodeAlert: "Please enter both a message and a key!", decodeAlert: "Please enter both an encrypted message and a key!",
+        decodeError: "Invalid encrypted message or wrong key!", copyAlert: "Text copied!",
+        generateKeyButton: "🔑 Generate key file (1000-2000KB)", generateKeySuccess: "{size}KB key file generated!", encodeKeyFileLabel: "Choose key file", decodeKeyFileLabel: "Choose key file", encodeKeyFileBtn: "📁 Choose key file", decodeKeyFileBtn: "📁 Choose key file", encodeFileBtn: "📎 Choose file (optional)",
+        encodeFileHelp: "Or upload a file (image, PDF, document, etc.)", encodeFileLabel: "Choose file (optional)", downloadDecodeButton: "Download file",
+        keySectionLabel: "Key file", keySectionHelp: "Upload a text file as secret key",
+        keySectionHelpSame: "Upload the same key file as used for encryption",
+        encodingError: "Encoding error: ",
+        fileLabel: "File",
+        versionLabel: "v1",
+        downloadAppButton: "💾 Download app"
+      },
+      de: {
+        switchToLight: "Zum hellen Thema umschalten", switchToDark: "Zum dunklen Thema umschalten",
+        languageLabel: "Sprache:", pageTitle: "Encoder/Decoder",
+        homeTab: "Erklärung", encodeTab: "Encoder", decodeTab: "Decoder",
+        homeTitle: "Wie funktioniert dieser Encoder/Decoder?",
+        homeIntro: "Mit dieser Website kannst du geheime Nachrichten erstellen und lesen. Die App verwendet die Pieter-Theijssen-Verschlüsselung: eine dreischichtige XOR-Methode, bei der der Schlüssel in drei Teile aufgeteilt und drei aufeinanderfolgende Verschlüsselungen durchgeführt werden.",
+        whatDoesItDo: "Was macht es?",
+        whatDoesItDoText: "Du kannst eine Nachricht eingeben und mit einem geheimen Schlüssel verschlüsseln. Die verschlüsselte Nachricht sieht aus wie Unsinn, aber jemand mit demselben Schlüssel kann sie wieder lesbar machen.",
+        howToUseEncoder: "Wie benutzt man den Encoder?",
+        encoderSteps: ["Gib deine Nachricht ein.", "Oder lade eine Datei hoch.", "Wähle einen Schlüssel: Lade eine Schlüsseldatei hoch oder verwende den <strong>Schlüsseldatei generieren</strong> Button.", "Klicke auf <strong>Encode</strong>.", "Kopiere das Ergebnis."],
+        howToUseDecoder: "Wie benutzt man den Decoder?",
+        decoderSteps: ["Füge die verschlüsselte Nachricht ein.", "Lade dieselbe Schlüsseldatei hoch.", "Klicke auf <strong>Decode</strong>.", "Dateien herunterladen: Falls du eine Datei verschlüsselt hast, erscheint ein Download-Button.", "Kopiere das Ergebnis."],
+        whyKey: "Warum ein Schlüssel?",
+        whyKeyText: "Der Schlüssel ist wie ein Passwort. Nur jemand mit demselben Schlüssel kann die Nachricht wieder lesbar machen. Teile die Schlüsseldatei sicher über USB-Stick.",
+        tips: "Hilfreiche Tipps:",
+        tipsList: ["Verwende Schlüsseldateien (1000-2000KB).", "Teile Schlüsseldateien sicher offline.", "Führe diese HTML lokal ohne Internetverbindung aus.", "Falls das Entschlüsseln nicht funktioniert, prüfe ob du denselben Schlüssel verwendest."],
+        offlineTitle: "Offline-Nutzung (ohne Internet)",
+        offlineText: "Du kannst diese Seite als HTML-Datei herunterladen und auf einen USB-Stick kopieren. Zusammen mit einer Schlüsseldatei hast du alles, was du brauchst, um Nachrichten ohne Internetverbindung zu verschlüsseln und zu entschlüsseln. Dies ist ideal für sichere Kommunikation über verschiedene Kanäle: verschlüsselte Nachrichten können per E-Mail, Chat, Telegram oder anderen Kanälen gesendet werden. Nur die Person mit demselben Schlüssel kann sie lesen. So kannst du den USB-Stick sicher persönlich übergeben und danach Nachrichten über jeden Kanal austauschen.",
+        enjoyText: "Viel Spaß beim Senden geheimer Nachrichten!",
+        encodeInputLabel: "Nachricht zum Verschlüsseln", encodeKeyLabel: "Geheimer Schlüssel", encodeButton: "Encode",
+        encodeOutputLabel: "Verschlüsselte Nachricht", copyEncodeButton: "Kopieren", clearEncodeButton: "Löschen",
+        decodeInputLabel: "Verschlüsselte Nachricht", decodeKeyLabel: "Geheimer Schlüssel", decodeButton: "Decode",
+        decodeOutputLabel: "Entschlüsselte Nachricht", copyDecodeButton: "Kopieren", clearDecodeButton: "Löschen",
+        encodeInputPlaceholder: "Hier deine Nachricht eingeben...", decodeInputPlaceholder: "Verschlüsselte Nachricht hier einfügen...",
+        encodeAlert: "Bitte gib sowohl eine Nachricht als auch einen Schlüssel ein!", decodeAlert: "Bitte gib eine verschlüsselte Nachricht und einen Schlüssel ein!",
+        decodeError: "Ungültige verschlüsselte Nachricht oder falscher Schlüssel!", copyAlert: "Text kopiert!",
+        generateKeyButton: "🔑 Schlüsseldatei generieren (1000-2000KB)", generateKeySuccess: "{size}KB Schlüsseldatei generiert!", encodeKeyFileLabel: "Schlüsseldatei wählen", decodeKeyFileLabel: "Schlüsseldatei wählen", encodeKeyFileBtn: "📁 Schlüsseldatei wählen", decodeKeyFileBtn: "📁 Schlüsseldatei wählen", encodeFileBtn: "📎 Datei wählen (optional)",
+        encodeFileHelp: "Oder eine Datei hochladen", encodeFileLabel: "Datei wählen (optional)", downloadDecodeButton: "Datei herunterladen",
+        keySectionLabel: "Schlüsseldatei", keySectionHelp: "Textdatei als geheimen Schlüssel hochladen",
+        keySectionHelpSame: "Dieselbe Schlüsseldatei wie beim Verschlüsseln hochladen",
+        encodingError: "Fehler beim Verschlüsseln: ",
+        fileLabel: "Datei",
+        versionLabel: "v1",
+        downloadAppButton: "💾 App herunterladen"
+      },
+      es: {
+        switchToLight: "Cambiar a Tema Claro", switchToDark: "Cambiar a Tema Oscuro",
+        languageLabel: "Idioma:", pageTitle: "Codificador/Decodificador",
+        homeTab: "Explicación", encodeTab: "Codificador", decodeTab: "Decodificador",
+        homeTitle: "¿Cómo funciona este Codificador/Decodificador?",
+        homeIntro: "Este sitio web te permite crear y leer mensajes secretos. La app usa el cifrado Pieter Theijssen: un método XOR de tres capas donde la clave se divide en tres partes y se aplican tres cifrados secuenciales.",
+        whatDoesItDo: "¿Qué hace?",
+        whatDoesItDoText: "Puedes escribir un mensaje y usar una clave secreta para cifrarlo. El mensaje cifrado parece galimatías, pero alguien con la misma clave puede hacerlo legible.",
+        howToUseEncoder: "¿Cómo usar el Codificador?",
+        encoderSteps: ["Ingresa tu mensaje.", "O sube un archivo.", "Elige una clave: Sube un archivo de clave o usa el botón <strong>Generar archivo de clave</strong>.", "Haz clic en <strong>Codificar</strong>.", "Copia el resultado."],
+        howToUseDecoder: "¿Cómo usar el Decodificador?",
+        decoderSteps: ["Pega el mensaje cifrado.", "Sube el mismo archivo de clave.", "Haz clic en <strong>Decodificar</strong>.", "Descarga archivos: Si cifraste un archivo, aparece un botón de descarga.", "Copia el resultado."],
+        whyKey: "¿Por qué una clave?",
+        whyKeyText: "La clave es como una contraseña. Solo alguien con la misma clave puede hacer el mensaje legible. Comparte el archivo de clave de forma segura vía USB.",
+        tips: "Consejos útiles:",
+        tipsList: ["Usa archivos de clave (1000-2000KB).", "Comparte archivos de clave de forma segura offline.", "Ejecuta este HTML localmente sin internet.", "Si el descifrado no funciona, verifica que usas la misma clave."],
+        offlineTitle: "Uso sin conexión (sin internet)",
+        offlineText: "Puedes descargar esta página como archivo HTML y guardarla en una memoria USB. Junto con un archivo de clave, tienes todo lo necesario para cifrar y descifrar mensajes sin conexión a internet. Esto es ideal para comunicarte de forma segura a través de diversos canales: los mensajes cifrados se pueden enviar por correo electrónico, chat, Telegram u otros canales. Solo la persona con la misma clave puede leerlos. Así puedes entregar la memoria USB en persona y luego intercambiar mensajes por cualquier canal.",
+        enjoyText: "¡Diviértete enviando mensajes secretos!",
+        encodeInputLabel: "Mensaje para cifrar", encodeKeyLabel: "Clave secreta", encodeButton: "Codificar",
+        encodeOutputLabel: "Mensaje cifrado", copyEncodeButton: "Copiar", clearEncodeButton: "Limpiar",
+        decodeInputLabel: "Mensaje cifrado", decodeKeyLabel: "Clave secreta", decodeButton: "Decodificar",
+        decodeOutputLabel: "Mensaje descifrado", copyDecodeButton: "Copiar", clearDecodeButton: "Limpiar",
+        encodeInputPlaceholder: "Escribe tu mensaje aquí...", decodeInputPlaceholder: "Pega el mensaje cifrado aquí...",
+        encodeAlert: "¡Por favor introduce tanto un mensaje como una clave!", decodeAlert: "¡Por favor introduce tanto un mensaje cifrado como una clave!",
+        decodeError: "¡Mensaje cifrado inválido o clave incorrecta!", copyAlert: "¡Texto copiado!",
+        generateKeyButton: "🔑 Generar archivo de clave (1000-2000KB)", generateKeySuccess: "¡{size}KB archivo de clave generado!", encodeKeyFileLabel: "Elegir archivo de clave", decodeKeyFileLabel: "Elegir archivo de clave", encodeKeyFileBtn: "📁 Elegir archivo de clave", decodeKeyFileBtn: "📁 Elegir archivo de clave", encodeFileBtn: "📎 Elegir archivo (opcional)",
+        encodeFileHelp: "O subir un archivo", encodeFileLabel: "Elegir archivo (opcional)", downloadDecodeButton: "Descargar archivo",
+        keySectionLabel: "Archivo de clave", keySectionHelp: "Sube un archivo de texto como clave secreta",
+        keySectionHelpSame: "Sube el mismo archivo de clave que usaste para cifrar",
+        encodingError: "Error al codificar: ",
+        fileLabel: "Archivo",
+        versionLabel: "v1",
+        downloadAppButton: "💾 Descargar app"
+      },
+      fr: {
+        switchToLight: "Passer au thème clair", switchToDark: "Passer au thème sombre",
+        languageLabel: "Langue:", pageTitle: "Encodeur/Décodeur",
+        homeTab: "Explication", encodeTab: "Encodeur", decodeTab: "Décodeur",
+        homeTitle: "Comment fonctionne cet Encodeur/Décodeur?",
+        homeIntro: "Ce site web vous permet de créer et lire des messages secrets. L'application utilise le chiffrement Pieter Theijssen : une méthode XOR à triple couche où la clé est divisée en trois parties et trois chiffrements successifs sont appliqués.",
+        whatDoesItDo: "Que fait-il?",
+        whatDoesItDoText: "Vous pouvez taper un message et utiliser une clé secrète pour le chiffrer. Le message chiffré ressemble à du charabia, mais quelqu'un avec la même clé peut le rendre lisible.",
+        howToUseEncoder: "Comment utiliser l'Encodeur?",
+        encoderSteps: ["Entrez votre message.", "Ou téléchargez un fichier.", "Choisissez une clé: Téléchargez un fichier de clé ou utilisez le bouton <strong>Générer fichier de clé</strong>.", "Cliquez sur <strong>Encoder</strong>.", "Copiez le résultat."],
+        howToUseDecoder: "Comment utiliser le Décodeur?",
+        decoderSteps: ["Collez le message chiffré.", "Téléchargez le même fichier de clé.", "Cliquez sur <strong>Décoder</strong>.", "Téléchargez les fichiers: Si vous avez chiffré un fichier, un bouton de téléchargement apparaît.", "Copiez le résultat."],
+        whyKey: "Pourquoi une clé?",
+        whyKeyText: "La clé est comme un mot de passe. Seul quelqu'un avec la même clé peut rendre le message lisible. Partagez le fichier de clé en toute sécurité via USB.",
+        tips: "Conseils utiles:",
+        tipsList: ["Utilisez des fichiers de clé (1000-2000KB).", "Partagez les fichiers de clé en toute sécurité offline.", "Exécutez ce HTML localement sans internet.", "Si le déchiffrement ne fonctionne pas, vérifiez que vous utilisez la même clé."],
+        offlineTitle: "Utilisation hors ligne (sans internet)",
+        offlineText: "Vous pouvez télécharger cette page comme fichier HTML et la mettre sur une clé USB. Avec un fichier de clé, vous avez tout ce dont vous avez besoin pour chiffrer et déchiffrer des messages sans connexion internet. C'est idéal pour communiquer en toute sécurité via différents canaux : les messages chiffrés peuvent être envoyés par e-mail, chat, Telegram ou tout autre canal. Seule la personne avec la même clé peut les lire. Ainsi, vous pouvez remettre la clé USB en personne, puis échanger des messages par n'importe quel canal.",
+        enjoyText: "Amusez-vous à envoyer des messages secrets!",
+        encodeInputLabel: "Message à chiffrer", encodeKeyLabel: "Clé secrète", encodeButton: "Encoder",
+        encodeOutputLabel: "Message chiffré", copyEncodeButton: "Copier", clearEncodeButton: "Effacer",
+        decodeInputLabel: "Message chiffré", decodeKeyLabel: "Clé secrète", decodeButton: "Décoder",
+        decodeOutputLabel: "Message déchiffré", copyDecodeButton: "Copier", clearDecodeButton: "Effacer",
+        encodeInputPlaceholder: "Tapez votre message ici...", decodeInputPlaceholder: "Collez le message chiffré ici...",
+        encodeAlert: "Veuillez entrer à la fois un message et une clé!", decodeAlert: "Veuillez entrer à la fois un message chiffré et une clé!",
+        decodeError: "Message chiffré invalide ou clé incorrecte!", copyAlert: "Texte copié!",
+        generateKeyButton: "🔑 Générer fichier de clé (1000-2000KB)", generateKeySuccess: "Fichier de clé de {size}KB généré!", encodeKeyFileLabel: "Choisir fichier de clé", decodeKeyFileLabel: "Choisir fichier de clé", encodeKeyFileBtn: "📁 Choisir fichier de clé", decodeKeyFileBtn: "📁 Choisir fichier de clé", encodeFileBtn: "📎 Choisir un fichier (optionnel)",
+        encodeFileHelp: "Ou télécharger un fichier", encodeFileLabel: "Choisir un fichier (optionnel)", downloadDecodeButton: "Télécharger le fichier",
+        keySectionLabel: "Fichier de clé", keySectionHelp: "Téléchargez un fichier texte comme clé secrète",
+        keySectionHelpSame: "Téléchargez le même fichier de clé que pour le chiffrement",
+        encodingError: "Erreur de chiffrement : ",
+        fileLabel: "Fichier",
+        versionLabel: "v1",
+        downloadAppButton: "💾 Télécharger l'app"
+      },
+      ru: {
+        switchToLight: "Переключиться на светлую тему", switchToDark: "Переключиться на темную тему",
+        languageLabel: "Язык:", pageTitle: "Кодировщик/Декодировщик",
+        homeTab: "Объяснение", encodeTab: "Кодировщик", decodeTab: "Декодировщик",
+        homeTitle: "Как работает этот Кодировщик/Декодировщик?",
+        homeIntro: "Этот веб-сайт позволяет создавать и читать секретные сообщения. Приложение использует шифрование Питера Тейссена: трёхслойный метод XOR, где ключ делится на три части и применяются три последовательных шифрования.",
+        whatDoesItDo: "Что он делает?",
+        whatDoesItDoText: "Вы можете ввести сообщение и использовать секретный ключ для его шифрования. Зашифрованное сообщение выглядит как бессмыслица, но кто-то с тем же ключом может сделать его читаемым.",
+        howToUseEncoder: "Как использовать Кодировщик?",
+        encoderSteps: ["Введите ваше сообщение.", "Или загрузите файл.", "Выберите ключ: Загрузите файл ключа или используйте кнопку <strong>Сгенерировать файл ключа</strong>.", "Нажмите <strong>Кодировать</strong>.", "Скопируйте результат."],
+        howToUseDecoder: "Как использовать Декодировщик?",
+        decoderSteps: ["Вставьте зашифрованное сообщение.", "Загрузите тот же файл ключа.", "Нажмите <strong>Декодировать</strong>.", "Скачайте файлы: Если вы зашифровали файл, появится кнопка загрузки.", "Скопируйте результат."],
+        whyKey: "Зачем нужен ключ?",
+        whyKeyText: "Ключ — как пароль. Только тот, у кого есть такой же ключ, может сделать сообщение читаемым. Делитесь файлом ключа безопасно через USB.",
+        tips: "Полезные советы:",
+        tipsList: ["Используйте файлы ключей (1000-2000KB).", "Делитесь файлами ключей безопасно офлайн.", "Запускайте этот HTML локально без интернета.", "Если декодирование не работает, проверьте, что вы используете тот же ключ."],
+        offlineTitle: "Офлайн-использование (без интернета)",
+        offlineText: "Вы можете скачать эту страницу как HTML-файл и сохранить на USB-накопитель. Вместе с файлом ключа у вас есть всё необходимое для шифрования и расшифровки сообщений без интернета. Это идеально для безопасной связи через различные каналы: зашифрованные сообщения можно отправлять по электронной почте, в чате, Telegram или через другие каналы. Только человек с таким же ключом может их прочитать. Так вы можете лично передать USB-накопитель, а затем обмениваться сообщениями через любой канал.",
+        enjoyText: "Наслаждайтесь отправкой секретных сообщений!",
+        encodeInputLabel: "Сообщение для шифрования", encodeKeyLabel: "Секретный ключ", encodeButton: "Кодировать",
+        encodeOutputLabel: "Зашифрованное сообщение", copyEncodeButton: "Копировать", clearEncodeButton: "Очистить",
+        decodeInputLabel: "Зашифрованное сообщение", decodeKeyLabel: "Секретный ключ", decodeButton: "Декодировать",
+        decodeOutputLabel: "Расшифрованное сообщение", copyDecodeButton: "Копировать", clearDecodeButton: "Очистить",
+        encodeInputPlaceholder: "Введите ваше сообщение здесь...", decodeInputPlaceholder: "Вставьте зашифрованное сообщение здесь...",
+        encodeAlert: "Пожалуйста, введите и сообщение, и ключ!", decodeAlert: "Пожалуйста, введите и зашифрованное сообщение, и ключ!",
+        decodeError: "Недействительное зашифрованное сообщение или неверный ключ!", copyAlert: "Текст скопирован!",
+        generateKeyButton: "🔑 Сгенерировать файл ключа (1000-2000KB)", generateKeySuccess: "Файл ключа {size}KB сгенерирован!", encodeKeyFileLabel: "Выбрать файл ключа", decodeKeyFileLabel: "Выбрать файл ключа", encodeKeyFileBtn: "📁 Выбрать файл ключа", decodeKeyFileBtn: "📁 Выбрать файл ключа", encodeFileBtn: "📎 Выбрать файл (необязательно)",
+        encodeFileHelp: "Или загрузить файл", encodeFileLabel: "Выбрать файл (необязательно)", downloadDecodeButton: "Скачать файл",
+        keySectionLabel: "Файл ключа", keySectionHelp: "Загрузите текстовый файл как секретный ключ",
+        keySectionHelpSame: "Загрузите тот же файл ключа, что использовался для шифрования",
+        encodingError: "Ошибка шифрования: ",
+        fileLabel: "Файл",
+        versionLabel: "v1",
+        downloadAppButton: "💾 Скачать приложение"
+      },
+      zh: {
+        switchToLight: "切换到浅色主题", switchToDark: "切换到深色主题",
+        languageLabel: "语言：", pageTitle: "加密/解密",
+        homeTab: "说明", encodeTab: "加密器", decodeTab: "解密器",
+        homeTitle: "这个加密/解密器如何工作？",
+        homeIntro: "这个网站允许你创建和阅读秘密消息。应用使用Pieter Theijssen加密：一种三层XOR方法，将密钥分为三部分并执行三次连续加密。",
+        whatDoesItDo: "它做什么？",
+        whatDoesItDoText: "你可以输入一条消息，并使用秘密密钥来加密它。加密后的消息看起来像乱码，但拥有相同密钥的人可以将其解密。",
+        howToUseEncoder: "如何使用加密器（第二个标签）？",
+        encoderSteps: ["输入你的消息：在第一个字段中输入你想加密的消息。", "或上传文件：你也可以上传文件（图片、PDF、文档等）。", "选择密钥：上传一个秘密密钥文件。你也可以使用<strong>生成密钥文件</strong>按钮获取随机密钥。", "加密消息：点击<strong>加密</strong>按钮。", "复制结果：点击<strong>复制</strong>按钮复制加密消息。"],
+        howToUseDecoder: "如何使用解密器（第三个标签）？",
+        decoderSteps: ["粘贴加密消息。", "上传加密时使用的相同密钥文件。", "点击<strong>解密</strong>按钮。", "下载文件：如果你加密了文件，会出现<strong>下载文件</strong>按钮。", "复制结果：使用<strong>复制</strong>按钮。"],
+        whyKey: "为什么需要密钥？",
+        whyKeyText: "密钥就像密码。只有拥有相同密钥的人才能解密消息。为了最大安全性，建议使用较长的密钥文件（1000-2000KB）。通过USB安全共享密钥文件。",
+        tips: "实用提示：",
+        tipsList: ["使用密钥文件（1000-2000KB）以获得最大安全性。", "通过USB或其他离线方法安全共享密钥文件。", "在没有互联网连接的情况下本地运行此HTML。", "如果解密失败，请检查是否使用了与加密时完全相同的密钥。"],
+        offlineTitle: "离线使用（无需网络）",
+        offlineText: "你可以将此页面下载为HTML文件并保存到U盘。配合密钥文件，你无需网络即可加密和解密消息。这非常适合通过多种渠道进行安全通信：加密消息可以通过电子邮件、聊天、Telegram或其他渠道发送。只有拥有相同密钥的人才能阅读。这样你可以亲自安全地交付U盘，然后通过任何渠道交换消息。",
+        enjoyText: "享受发送秘密消息的乐趣！",
+        encodeInputLabel: "要加密的消息", encodeKeyLabel: "秘密密钥", encodeButton: "加密",
+        encodeOutputLabel: "加密消息", copyEncodeButton: "复制", clearEncodeButton: "清除",
+        decodeInputLabel: "加密消息", decodeKeyLabel: "秘密密钥", decodeButton: "解密",
+        decodeOutputLabel: "解密消息", copyDecodeButton: "复制", clearDecodeButton: "清除",
+        encodeInputPlaceholder: "在这里输入你的消息...", decodeInputPlaceholder: "在这里粘贴加密消息...",
+        encodeAlert: "请同时输入消息和密钥！", decodeAlert: "请同时输入加密消息和密钥！",
+        decodeError: "无效的加密消息或错误的密钥！", copyAlert: "文本已复制！",
+        generateKeyButton: "🔑 生成密钥文件 (1000-2000KB)", generateKeySuccess: "{size}KB密钥文件已生成！", encodeKeyFileLabel: "选择密钥文件", decodeKeyFileLabel: "选择密钥文件", encodeKeyFileBtn: "📁 选择密钥文件", decodeKeyFileBtn: "📁 选择密钥文件", encodeFileBtn: "📎 选择文件（可选）",
+        encodeFileHelp: "或上传文件（图片、PDF、文档等）", encodeFileLabel: "选择文件（可选）", downloadDecodeButton: "下载文件",
+        keySectionLabel: "密钥文件", keySectionHelp: "上传文本文件作为秘密密钥",
+        keySectionHelpSame: "上传与加密时相同的密钥文件",
+        encodingError: "加密错误：",
+        fileLabel: "文件",
+        versionLabel: "v1",
+        downloadAppButton: "💾 下载应用"
+      }
+    };
+
+    // Theme toggle
+    const themeToggle = document.getElementById('themeToggle');
+    function setTheme(theme) {
+      document.body.className = theme + '-theme';
+      themeToggle.textContent = theme === 'dark' ? translations[currentLang].switchToLight : translations[currentLang].switchToDark;
+      localStorage.setItem('theme', theme);
+    }
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.body.classList.contains('dark-theme');
+      setTheme(isDark ? 'light' : 'dark');
+    });
+
+    // Language detection
+    const browserLang = (navigator.language || 'nl').split('-')[0];
+    currentLang = Object.keys(translations).includes(browserLang) ? browserLang : 'nl';
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    setTheme(savedTheme);
+    document.getElementById('languageSelect').value = currentLang;
+
+    function updateLanguage(lang) {
+      currentLang = lang;
+      const t = translations[lang];
+      document.title = t.pageTitle + ' v' + APP_VERSION;
+      document.getElementById('versionLabel').textContent = 'v' + APP_VERSION;
+      document.getElementById('pageTitle').textContent = t.pageTitle;
+      document.getElementById('themeToggle').textContent = document.body.classList.contains('dark-theme') ? t.switchToLight : t.switchToDark;
+      document.getElementById('languageLabel').textContent = t.languageLabel;
+      document.getElementById('home-tab').textContent = t.homeTab;
+      document.getElementById('encode-tab').textContent = t.encodeTab;
+      document.getElementById('decode-tab').textContent = t.decodeTab;
+      document.getElementById('homeTitle').textContent = t.homeTitle;
+      document.getElementById('homeIntro').textContent = t.homeIntro;
+      document.getElementById('whatDoesItDo').textContent = t.whatDoesItDo;
+      document.getElementById('whatDoesItDoText').textContent = t.whatDoesItDoText;
+      document.getElementById('howToUseEncoder').textContent = t.howToUseEncoder;
+      document.getElementById('howToUseDecoder').textContent = t.howToUseDecoder;
+      document.getElementById('whyKey').textContent = t.whyKey;
+      document.getElementById('whyKeyText').textContent = t.whyKeyText;
+      document.getElementById('tips').textContent = t.tips;
+      document.getElementById('offlineTitle').textContent = t.offlineTitle;
+      document.getElementById('offlineText').textContent = t.offlineText;
+      document.getElementById('downloadAppButton').textContent = t.downloadAppButton;
+      document.getElementById('enjoyText').textContent = t.enjoyText;
+      document.getElementById('encoderTitle').textContent = t.encodeTab;
+      document.getElementById('decoderTitle').textContent = t.decodeTab;
+      document.getElementById('encodeButton').textContent = t.encodeButton;
+      document.getElementById('decodeButton').textContent = t.decodeButton;
+      document.getElementById('encodeInputLabel').textContent = t.encodeInputLabel;
+      document.getElementById('encodeInput').placeholder = t.encodeInputPlaceholder;
+      document.getElementById('decodeInput').placeholder = t.decodeInputPlaceholder;
+      document.getElementById('encodeOutputLabel').textContent = t.encodeOutputLabel;
+      document.getElementById('decodeOutputLabel').textContent = t.decodeOutputLabel;
+      document.getElementById('copyEncodeButton').textContent = t.copyEncodeButton;
+      document.getElementById('copyDecodeButton').textContent = t.copyDecodeButton;
+      document.getElementById('clearEncodeButton').textContent = t.clearEncodeButton;
+      document.getElementById('clearDecodeButton').textContent = t.clearDecodeButton;
+      document.getElementById('encodeFileHelp').textContent = t.encodeFileHelp;
+      document.getElementById('downloadDecodeButton').textContent = t.downloadDecodeButton;
+      document.getElementById('generateKeyButtonEncode').textContent = t.generateKeyButton;
+      document.getElementById('keySectionLabelEncode').textContent = t.keySectionLabel;
+      document.getElementById('keySectionHelpEncode').textContent = t.keySectionHelp;
+      document.getElementById('keySectionLabelDecode').textContent = t.keySectionLabel;
+      document.getElementById('keySectionHelpDecode').textContent = t.keySectionHelpSame;
+      document.getElementById('encodeKeyFileBtn').textContent = t.encodeKeyFileBtn;
+      document.getElementById('decodeKeyFileBtn').textContent = t.decodeKeyFileBtn;
+      document.getElementById('encodeFileBtn').textContent = t.encodeFileBtn;
+      
+      document.getElementById('encoderSteps').innerHTML = t.encoderSteps.map(s => '<li>' + s + '</li>').join('');
+      document.getElementById('decoderSteps').innerHTML = t.decoderSteps.map(s => '<li>' + s + '</li>').join('');
+      document.getElementById('tipsList').innerHTML = t.tipsList.map(s => '<li>' + s + '</li>').join('');
+    }
+
+    document.getElementById('languageSelect').addEventListener('change', function () { updateLanguage(this.value); });
+    updateLanguage(currentLang);
+
+    // Generate random key file (1000-2000KB)
+    function generateKeyFile() {
+      const minSize = 1000 * 1024;
+      const maxSize = 2000 * 1024;
+      const size = Math.floor(Math.random() * (maxSize - minSize + 1)) + minSize;
+      let content = '';
+      for (let i = 0; i < size; i++) {
+        content += String.fromCharCode(Math.floor(Math.random() * 95) + 32);
+      }
+      generatedKeyText = content;
+      document.getElementById('encodeKeyFileName').textContent = '✓ ' + Math.round(size / 1024) + 'KB';
+      document.getElementById('decodeKeyFileName').textContent = '✓ ' + Math.round(size / 1024) + 'KB';
+      const blob = new Blob([content], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'key_' + Math.round(size / 1024) + 'kb_' + Date.now() + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      const sizeKB = Math.round(size / 1024);
+      alert(translations[currentLang].generateKeySuccess.replace('{size}', sizeKB));
+    }
+
+    // Triple-layer XOR encryption (Pieter Theijssen encryption)
+    function tripleXOR(data, key) {
+      if (key.length < 3) throw new Error('Key too short (minimum 3 bytes)');
+      const partSize = Math.floor(key.length / 3);
+      const key1 = key.slice(0, partSize);
+      const key2 = key.slice(partSize, partSize * 2);
+      const key3 = key.slice(partSize * 2);
+      const result = new Uint8Array(data.length);
+      for (let i = 0; i < data.length; i++) {
+        let val = data[i] ^ key1[i % key1.length];
+        val = val ^ key2[i % key2.length];
+        val = val ^ key3[i % key3.length];
+        result[i] = val;
+      }
+      return result;
+    }
+
+    async function doEncode() {
+      const text = document.getElementById('encodeInput').value;
+      const fileInput = document.getElementById('encodeFile');
+      const keyInput = document.getElementById('encodeKeyFile');
+      const t = translations[currentLang];
+
+      const keyText = keyInput.files[0] ? await keyInput.files[0].text() : generatedKeyText;
+      if (!keyText) { alert(t.encodeAlert); return; }
+      if (!text && !fileInput.files[0]) { alert(t.encodeAlert); return; }
+
+      try {
+        const keyBytes = new TextEncoder().encode(keyText);
+        let plaintext;
+        
+        if (fileInput.files[0]) {
+          const buffer = await fileInput.files[0].arrayBuffer();
+          plaintext = new Uint8Array(buffer);
+        } else {
+          plaintext = new TextEncoder().encode(text);
+        }
+        
+        const layer1 = tripleXOR(plaintext, keyBytes);
+        const fileName = fileInput.files[0] ? fileInput.files[0].name : '';
+        const fileType = fileInput.files[0] ? (fileInput.files[0].type || 'application/octet-stream') : 'text/plain';
+        const metadata = new TextEncoder().encode(JSON.stringify({ n: fileName, t: fileType }));
+        const layer2 = tripleXOR(metadata, keyBytes);
+        
+        const metaLen = new Uint8Array(4);
+        metaLen[0] = (layer2.length >> 24) & 0xFF; metaLen[1] = (layer2.length >> 16) & 0xFF;
+        metaLen[2] = (layer2.length >> 8) & 0xFF; metaLen[3] = layer2.length & 0xFF;
+        
+        const combined = new Uint8Array(4 + layer2.length + layer1.length);
+        combined.set(metaLen, 0); combined.set(layer2, 4); combined.set(layer1, 4 + layer2.length);
+        
+        const finalResult = tripleXOR(combined, keyBytes);
+        const marker = new Uint8Array([fileInput.files[0] ? 0xFF : 0x00]);
+        const finalWithMarker = new Uint8Array(marker.length + finalResult.length);
+        finalWithMarker.set(marker, 0); finalWithMarker.set(finalResult, marker.length);
+        
+        let base64 = '';
+        for (let i = 0; i < finalWithMarker.length; i++) base64 += String.fromCharCode(finalWithMarker[i]);
+        document.getElementById('encodeOutput').value = 'V' + APP_VERSION + ':' + btoa(base64);
+      } catch (e) { alert(t.encodingError + e.message); }
+    }
+
+    async function doDecode() {
+      const encrypted = document.getElementById('decodeInput').value;
+      const keyInput = document.getElementById('decodeKeyFile');
+      const t = translations[currentLang];
+
+      const keyText = keyInput.files[0] ? await keyInput.files[0].text() : generatedKeyText;
+      if (!keyText) { alert(t.decodeAlert); return; }
+      if (!encrypted) { alert(t.decodeAlert); return; }
+
+      try {
+        const keyBytes = new TextEncoder().encode(keyText);
+
+        // Version detection: V1:base64 or legacy base64
+        let version = 1;
+        let base64Data = encrypted;
+        if (encrypted.startsWith('V') && encrypted.includes(':')) {
+          const colonPos = encrypted.indexOf(':');
+          version = parseInt(encrypted.substring(1, colonPos));
+          base64Data = encrypted.substring(colonPos + 1);
+        }
+
+        const decoded = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+        
+        const marker = decoded[0];
+        const data = decoded.slice(1);
+        const undoLayer3 = tripleXOR(data, keyBytes);
+
+        const metaLen = (((undoLayer3[0] << 24) | (undoLayer3[1] << 16) | (undoLayer3[2] << 8) | undoLayer3[3]) >>> 0);
+        if (metaLen < 0 || metaLen > undoLayer3.length - 4) throw new Error('Invalid meta length');
+        const layer2 = undoLayer3.slice(4, 4 + metaLen);
+        const layer1 = undoLayer3.slice(4 + metaLen);
+        
+        const metadata = tripleXOR(layer2, keyBytes);
+        const meta = JSON.parse(new TextDecoder().decode(metadata));
+        const plaintext = tripleXOR(layer1, keyBytes);
+        
+        if (marker === 0xFF && meta.n) {
+          decryptedFileData = plaintext;
+          decryptedFileName = meta.n;
+          document.getElementById('decodeOutput').value = '[' + t.fileLabel + ': ' + meta.n + ']';
+          document.getElementById('decodeDownloadSection').style.display = 'block';
+        } else {
+          document.getElementById('decodeOutput').value = new TextDecoder().decode(plaintext);
+          document.getElementById('decodeDownloadSection').style.display = 'none';
+          decryptedFileData = null;
+        }
+      } catch (e) { alert(t.decodeError); }
+    }
+
+    function copyText(elementId) {
+      const el = document.getElementById(elementId);
+      el.select();
+      document.execCommand('copy');
+      alert(translations[currentLang].copyAlert);
+    }
+
+    function clearText(elementId) {
+      document.getElementById(elementId).value = '';
+    }
+
+    function downloadDecodedFile() {
+      if (!decryptedFileData) return;
+      const blob = new Blob([decryptedFileData]);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = decryptedFileName;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    async function downloadApp() {
+      let html;
+      try {
+        const response = await fetch(window.location.href);
+        html = await response.text();
+      } catch (e) {
+        html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      }
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'encoder_decoder_v' + APP_VERSION + '.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
