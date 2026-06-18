@@ -100,9 +100,9 @@
     /* QR code modal */
     .qr-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 10000; justify-content: center; align-items: center; }
     .qr-modal.show { display: flex; }
-    .qr-modal-content { background: #fff; border-radius: .5rem; padding: 1.5rem; max-width: 90vw; max-height: 90vh; overflow: auto; text-align: center; }
+    .qr-modal-content { background: #fff; border-radius: .5rem; padding: 1.5rem; max-width: 360px; max-height: 90vh; overflow: auto; text-align: center; margin: 1rem; }
     body.dark-theme .qr-modal-content { background: #343a40; color: #f8f9fa; }
-    .qr-modal-content canvas { max-width: 100%; }
+    .qr-modal-content canvas { display: block; margin: 0 auto; image-rendering: pixelated; }
     .qr-modal-close { position: absolute; top: .5rem; right: .75rem; font-size: 1.5rem; cursor: pointer; border: none; background: none; color: inherit; }
 
     /* Camera scanner modal */
@@ -11344,27 +11344,42 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         const container = document.getElementById('qrCodeContainer');
         container.innerHTML = '';
 
-        // Create canvas
+        // Create canvas with fixed size that fits on all screens
+        // Use 320px canvas - fits on mobile and desktop modals
         const moduleCount = qr.getModuleCount();
-        const cellSize = Math.max(3, Math.min(10, Math.floor(400 / moduleCount)));
-        const margin = 4;
-        const totalSize = moduleCount * cellSize + 2 * margin;
+        const canvasSize = 320;
+        // Quiet zone (white border) of 4 modules, required for reliable scanning
+        const quietModules = 4;
+        const totalModules = moduleCount + 2 * quietModules;
+        const cellSize = canvasSize / totalModules;
 
         const canvas = document.createElement('canvas');
-        canvas.width = totalSize;
-        canvas.height = totalSize;
+        canvas.width = canvasSize;
+        canvas.height = canvasSize;
+        canvas.style.width = canvasSize + 'px';
+        canvas.style.height = canvasSize + 'px';
+        canvas.style.maxWidth = '100%';
+        canvas.style.height = 'auto';
+        canvas.style.maxHeight = '320px';
         const ctx = canvas.getContext('2d');
 
-        // White background
+        // White background (fills entire canvas including quiet zone)
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, totalSize, totalSize);
+        ctx.fillRect(0, 0, canvasSize, canvasSize);
 
-        // Draw modules
+        // Draw modules - each module is cellSize pixels
+        // Offset by quietModules * cellSize to center the QR code
         ctx.fillStyle = '#000000';
+        const offset = quietModules * cellSize;
         for (let row = 0; row < moduleCount; row++) {
           for (let col = 0; col < moduleCount; col++) {
             if (qr.isDark(row, col)) {
-              ctx.fillRect((col + margin) * cellSize, (row + margin) * cellSize, cellSize, cellSize);
+              ctx.fillRect(
+                Math.floor(offset + col * cellSize),
+                Math.floor(offset + row * cellSize),
+                Math.ceil(cellSize),
+                Math.ceil(cellSize)
+              );
             }
           }
         }
