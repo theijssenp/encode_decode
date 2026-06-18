@@ -115,6 +115,15 @@
 
     /* Chunk display */
     .chunk-info { display: none; margin: .5rem 0; padding: .5rem .75rem; background: rgba(255,193,7,0.15); border: 1px solid rgba(255,193,7,0.3); border-radius: .25rem; font-size: .85rem; }
+
+    /* Advanced mode */
+    .advanced-toggle { margin: .75rem 0; padding: .5rem .75rem; background: rgba(108,117,125,0.1); border-radius: .25rem; }
+    .advanced-toggle label { font-weight: 500; font-size: .9rem; margin: 0; cursor: pointer; display: flex; align-items: center; gap: .5rem; }
+    .advanced-section { display: none; margin: .5rem 0; padding: .75rem; border: 1px solid #dee2e6; border-radius: .375rem; background: rgba(0,0,0,0.02); }
+    body.dark-theme .advanced-section { background: rgba(255,255,255,0.03); border-color: #495057; }
+    .advanced-section.show { display: block; }
+    .advanced-help { font-size: .85rem; color: #6c757d; margin: .5rem 0; line-height: 1.4; }
+    body.dark-theme .advanced-help { color: #adb5bd; }
     .chunk-toggle { display: flex; align-items: center; gap: .5rem; margin: .5rem 0; }
     .chunk-toggle label { font-weight: 400; font-size: .9rem; margin: 0; }
     .chunk-size-select { width: auto; display: inline-block; padding: .2rem .4rem; font-size: .85rem; }
@@ -192,15 +201,24 @@
         <div class="progress-container" id="encodeProgress">
           <div class="progress-bar-outer"><div class="progress-bar-inner" id="encodeProgressBar">0%</div></div>
         </div>
-        <div class="chunk-toggle">
-          <input type="checkbox" id="chunkCheckbox">
-          <label for="chunkCheckbox" id="chunkToggleLabel">Splits in chunks</label>
-          <select id="chunkSizeSelect" class="form-control chunk-size-select">
-            <option value="10000">10KB</option>
-            <option value="25000" selected>25KB</option>
-            <option value="50000">50KB</option>
-            <option value="100000">100KB</option>
-          </select>
+        <div class="advanced-toggle">
+          <label>
+            <input type="checkbox" id="advancedModeCheckbox" onchange="toggleAdvancedMode()">
+            <span id="advancedModeLabel">⚙️ Geavanceerde modus</span>
+          </label>
+        </div>
+        <div class="advanced-section" id="advancedSection">
+          <div class="chunk-toggle">
+            <input type="checkbox" id="chunkCheckbox">
+            <label for="chunkCheckbox" id="chunkToggleLabel">Splits in chunks</label>
+            <select id="chunkSizeSelect" class="form-control chunk-size-select">
+              <option value="10000">10KB</option>
+              <option value="25000" selected>25KB</option>
+              <option value="50000">50KB</option>
+              <option value="100000">100KB</option>
+            </select>
+          </div>
+          <p class="advanced-help" id="chunkHelpText"></p>
         </div>
         <div class="mb-3">
           <label for="encodeOutput" class="form-label" id="encodeOutputLabel">Versleuteld bericht</label>
@@ -10533,6 +10551,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         downloadAppButton: "💾 Download app",
         qrEncodeButton: "📱 QR-code", qrTitle: "QR-code", qrHint: "Scan deze QR-code met een camera om het versleutelde bericht over te dragen (air-gapped).",
         chunkToggleLabel: "Splits in chunks", chunkInfo: "{count} chunks aangemaakt (elk ~{size}KB). Verstuur ze allemaal apart.",
+        advancedModeLabel: "⚙️ Geavanceerde modus", chunkHelpText: "Voor grote berichten of bestanden die niet in één e-mail of chat-bericht passen: vink 'Splits in chunks' aan om het versleutelde bericht op te delen in stukken van 10-100KB. Verstuur elk stuk apart. De ontvanger plakt alle chunks achter elkaar in het Decoder-veld om het originele bericht te herstellen.",
         decodeFileHelpText: "Of sleep een tekstbestand hierheen",
         fingerprintMatch: "Sleutelvingerafdruk komt overeen!", fingerprintMismatch: "Waarschuwing: sleutelvingerafdrukken komen niet overeen!",
         qrTooLarge: "Bericht is te groot voor een QR-code (max ~2953 tekens). Gebruik chunks of kopieer de tekst.", qrChunkLabel: "Chunk {n}/{total} - scan alle chunks één voor één.",
@@ -10583,6 +10602,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         downloadAppButton: "💾 Download app",
         qrEncodeButton: "📱 QR-code", qrTitle: "QR-code", qrHint: "Scan this QR-code with a camera to transfer the encrypted message (air-gapped).",
         chunkToggleLabel: "Split in chunks", chunkInfo: "{count} chunks created (~{size}KB each). Send them separately.",
+        advancedModeLabel: "⚙️ Advanced mode", chunkHelpText: "For large messages or files that don't fit in a single email or chat message: check 'Split in chunks' to break the encrypted message into 10-100KB pieces. Send each piece separately. The recipient pastes all chunks together in the Decoder field to restore the original message.",
         decodeFileHelpText: "Or drag a text file here",
         fingerprintMatch: "Key fingerprints match!", fingerprintMismatch: "Warning: key fingerprints do not match!",
         qrTooLarge: "Message too large for a QR-code (max ~2953 chars). Use chunks or copy the text.", qrChunkLabel: "Chunk {n}/{total} - scan all chunks one by one.",
@@ -10633,6 +10653,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         downloadAppButton: "💾 App herunterladen",
         qrEncodeButton: "📱 QR-Code", qrTitle: "QR-Code", qrHint: "Scanne diesen QR-Code mit einer Kamera (air-gapped).",
         chunkToggleLabel: "In Chunks aufteilen", chunkInfo: "{count} Chunks erstellt (~{size}KB each). Separat senden.",
+        advancedModeLabel: "⚙️ Erweiterter Modus", chunkHelpText: "Für große Nachrichten oder Dateien, die nicht in eine einzige E-Mail oder Chat-Nachricht passen: aktiviere 'In Chunks aufteilen', um die verschlüsselte Nachricht in 10-100KB-Stücke zu zerlegen. Sende jedes Stück separat. Der Empfänger fügt alle Chunks hintereinander in das Decoder-Feld ein, um die ursprüngliche Nachricht wiederherzustellen.",
         decodeFileHelpText: "Oder eine Textdatei hierher ziehen",
         fingerprintMatch: "Schlüssel-Fingerabdrücke stimmen überein!", fingerprintMismatch: "Warnung: Fingerabdrücke stimmen nicht überein!",
         qrTooLarge: "Nachricht zu groß für QR-Code (max ~2953 Zeichen). Verwende Chunks oder kopiere den Text.", qrChunkLabel: "Chunk {n}/{total} - scanne alle Chunks nacheinander.",
@@ -10683,6 +10704,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         downloadAppButton: "💾 Descargar app",
         qrEncodeButton: "📱 Código QR", qrTitle: "Código QR", qrHint: "Escanea este código QR con una cámara (air-gapped).",
         chunkToggleLabel: "Dividir en fragmentos", chunkInfo: "{count} fragmentos creados (~{size}KB cada uno). Envíalos por separado.",
+        advancedModeLabel: "⚙️ Modo avanzado", chunkHelpText: "Para mensajes o archivos grandes que no caben en un solo correo o mensaje de chat: marca 'Dividir en fragmentos' para dividir el mensaje cifrado en piezas de 10-100KB. Envía cada pieza por separado. El destinatario pega todos los fragmentos juntos en el campo del Decodificador para restaurar el mensaje original.",
         decodeFileHelpText: "O arrastra un archivo de texto aquí",
         fingerprintMatch: "¡Las huellas digitales coinciden!", fingerprintMismatch: "¡Advertencia: las huellas no coinciden!",
         qrTooLarge: "Mensaje demasiado grande para un código QR (máx ~2953 caracteres). Usa fragmentos o copia el texto.", qrChunkLabel: "Fragmento {n}/{total} - escanea todos los fragmentos uno por uno.",
@@ -10733,6 +10755,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         downloadAppButton: "💾 Télécharger l'app",
         qrEncodeButton: "📱 Code QR", qrTitle: "Code QR", qrHint: "Scannez ce code QR avec une caméra (air-gapped).",
         chunkToggleLabel: "Diviser en blocs", chunkInfo: "{count} blocs créés (~{size}KB chacun). Envoyez-les séparément.",
+        advancedModeLabel: "⚙️ Mode avancé", chunkHelpText: "Pour les grands messages ou fichiers qui ne tiennent pas dans un seul e-mail ou message chat: cochez 'Diviser en blocs' pour découper le message chiffré en pièces de 10-100KB. Envoyez chaque pièce séparément. Le destinataire colle tous les blocs ensemble dans le champ Décodeur pour restaurer le message original.",
         decodeFileHelpText: "Ou glissez un fichier texte ici",
         fingerprintMatch: "Les empreintes digitales correspondent!", fingerprintMismatch: "Attention: les empreintes ne correspondent pas!",
         qrTooLarge: "Message trop grand pour un code QR (max ~2953 caractères). Utilisez les blocs ou copiez le texte.", qrChunkLabel: "Bloc {n}/{total} - scannez tous les blocs un par un.",
@@ -10783,6 +10806,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         downloadAppButton: "💾 Скачать приложение",
         qrEncodeButton: "📱 QR-код", qrTitle: "QR-код", qrHint: "Отсканируйте этот QR-код камерой (air-gapped).",
         chunkToggleLabel: "Разделить на части", chunkInfo: "{count} частей создано (~{size}KB каждая). Отправляйте отдельно.",
+        advancedModeLabel: "⚙️ Расширенный режим", chunkHelpText: "Для больших сообщений или файлов, которые не помещаются в одно электронное письмо или сообщение чата: отметьте 'Разделить на части', чтобы разбить зашифрованное сообщение на куски 10-100КБ. Отправляйте каждый кусок отдельно. Получатель вставляет все части подряд в поле Декодировщика для восстановления исходного сообщения.",
         decodeFileHelpText: "Или перетащите текстовый файл сюда",
         fingerprintMatch: "Отпечатки ключей совпадают!", fingerprintMismatch: "Предупреждение: отпечатки не совпадают!",
         qrTooLarge: "Сообщение слишком велико для QR-кода (макс ~2953 символа). Используйте части или скопируйте текст.", qrChunkLabel: "Часть {n}/{total} - сканируйте все части по очереди.",
@@ -10833,6 +10857,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         downloadAppButton: "💾 下载应用",
         qrEncodeButton: "📱 二维码", qrTitle: "二维码", qrHint: "用相机扫描此二维码（air-gapped）。",
         chunkToggleLabel: "分块发送", chunkInfo: "已创建{count}个分块（每个~{size}KB）。分别发送。",
+        advancedModeLabel: "⚙️ 高级模式", chunkHelpText: "对于无法放入单个电子邮件或聊天消息的大消息或文件：勾选'分块发送'将加密消息拆分为10-100KB的块。分别发送每个块。接收者将所有分块粘贴到解码器字段中以恢复原始消息。",
         decodeFileHelpText: "或拖放文本文件到这里",
         fingerprintMatch: "密钥指纹匹配！", fingerprintMismatch: "警告：密钥指纹不匹配！",
         qrTooLarge: "消息太大，无法放入一个二维码（最多~2953个字符）。使用分块或复制文本。", qrChunkLabel: "分块 {n}/{total} - 逐个扫描所有分块。",
@@ -10920,6 +10945,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       document.getElementById('qrTitle').textContent = t.qrTitle;
       document.getElementById('qrHint').textContent = t.qrHint;
       document.getElementById('chunkToggleLabel').textContent = t.chunkToggleLabel;
+      document.getElementById('advancedModeLabel').textContent = t.advancedModeLabel;
+      document.getElementById('chunkHelpText').textContent = t.chunkHelpText;
 
       document.getElementById('encoderSteps').innerHTML = t.encoderSteps.map(s => '<li>' + s + '</li>').join('');
       document.getElementById('decoderSteps').innerHTML = t.decoderSteps.map(s => '<li>' + s + '</li>').join('');
@@ -10986,6 +11013,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
     setupDragDrop('encodeDropZone', 'encodeFile', false);
     setupDragDrop('decodeDropZone', null, true);
+
+    // === Advanced mode toggle ===
+    function toggleAdvancedMode() {
+      const cb = document.getElementById('advancedModeCheckbox');
+      document.getElementById('advancedSection').classList.toggle('show', cb.checked);
+    }
 
     // === Generate random key file (cryptographically secure) ===
     function generateKeyFile() {
