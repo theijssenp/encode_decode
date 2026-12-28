@@ -276,6 +276,43 @@ Bijzonder bij 1: als je kiest voor een *permanente* sleutel (jouw
 OTP-idee), dan is de hybrid-ML-KEM-laag extra belangrijk — want een
 gelekte permanente sleutel is voor altijd gelekt.
 
+## 12. Publicatie & distributie
+
+### Het cold-start-probleem
+Niemand scant een poort waar niemand reageert; niemand reageert omdat
+niemand scant. Oplossing: de **client zelf zoekt peers** — dus alleen
+de *client* hoeft vindbaar te zijn, discoverie gebeurt dan vanzelf.
+
+### AI-vindbaarheid (machine-readable)
+LLM's "weten" niets vast — ze *lezen*. Dus:
+
+1. **`llms.txt` + gestructureerde spec** (JSON/YAML + menselijke
+   uitleg) op het domein — AI-agents kunnen het protocol vinden,
+   begrijpen en uitvoeren.
+2. **GitHub-repo** (open source, duidelijke README, matrix + client)
+   — AI's doorzoeken GitHub continu.
+3. **Client als advertentie:** wie de client draait, zoekt zelf
+   peers. Het protocol verspreidt zich vanzelf.
+
+### Distributie-ladder (realistisch)
+| Stap | Actie | Effect |
+|---|---|---|
+| 1 | GitHub-repo + README + matrix + werkende client | Vindbaar voor devs én AI's |
+| 2 | Landing-pagina op hodc.nl | Menselijke + AI-vindbaarheid |
+| 3 | Privacy-community's: r/privacy, Show HN, Tor/I2P-communities | Echte early adopters |
+| 4 | Cross-listing bij andere matrix-operators | Netwerk-effect |
+| 5 | arXiv-paper ("Briefgeheim: decentralized peer discovery") | Credibiliteit + vindbaarheid |
+
+### De hoek
+Een **Nederlandse, AVG-geboren, privacy-by-design** variant op
+Signal-achtige discover — "Briefgeheim" is een unverkopelijkbare,
+Nederlandse naam.
+
+### Kippetje-ei
+Draai zelf je eerste node, publiceer je busadres, gebruik het zolang
+tot er iemand anders bijkomt. Een leeg netwerk is dodelijk; één node
++ één gebruiker is al een protocol.
+
 ## 11. Volgende stappen (wanneer jij wil)
 
 1. Beslis de 4 ontwerpkeuzes hierboven.
