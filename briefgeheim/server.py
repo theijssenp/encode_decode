@@ -75,6 +75,7 @@ def handle(conn):
         lines = head.decode(errors="replace").split("\r\n")
         request = lines[0] if lines else ""
         method, _, target = request.partition(" ")
+        target = target.split(" ")[0]  # alleen het pad, geen HTTP-version
         headers = {}
         for l in lines[1:]:
             k, _, v = l.partition(":")

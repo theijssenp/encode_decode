@@ -1,6 +1,6 @@
-# BRIEFGEHEIM — Protocolontwerp v0.2 (ontwerp, niet geïmplementeerd)
+# BRIEFGEHEIM — Protocolontwerp v0.3 (ontwerp + referentie-implementatie)
 
-**Status:** ontwerpschets · 28 december 2026 · Pieter Theijssen  
+**Status:** werkend prototype · 29 december 2026 · Pieter Theijssen  
 **Werknaam:** Briefgeheim (nog te verifiëren of de naam vrij is)  
 **Kies:** Optie A — Matrix openbaar op :8472
 
@@ -221,7 +221,7 @@ lopen bestaande gesprekken verder.
 
 ## 8. Poort 8472 — operationeel
 
-- **Status nu:** er luistart momenteel niets op :8472 (gecheckt).
+- **Status nu:** `server.py` draait lokaal op :8472 en de roundtrip (matrix → publish → send → recv) is geverifieerd. Externe bereikbaarheid: deze machine zit achter NAT — poort 8472 is níét van buitenaf bereikbaar; vereist port-forward of een VPS/Tor-mirror (zie 7.6).
 - **Toekomstig:** een staatsloze, resource-lichte server (bijv. Python/TCP) die alleen:
   1. `GET /matrix` → matrix.bin (public, cacheable)
   2. `POST /bus/<id>` →Plaatst versleutelde payload in bus (geen opslag van metadata)
@@ -322,6 +322,6 @@ tot er iemand anders bijkomt. Een leeg netwerk is dodelijk; één node
 
 ---
 
-*Dit dokument is een ontwerpschets, geen implementatie. Geen code,  
-geen poort geopend. Niets staat vast tot jij de keuzes hierboven hebt  
-gemaakt.*
+*Dit dokument bevat een werkend referentie-prototype (`briefgeheim/server.py` +  
+`client.py` in deze repo, poort 8472, roundtrip geverifieerd). De  
+productie-hardening (ratchet, fallback-ladder, ML-KEM-hybrid) remains ontwerp.*

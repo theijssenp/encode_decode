@@ -88,7 +88,7 @@ def send(peer_bid, message):
                           "nonce": base64.b64encode(nonce).decode(),
                           "ct": base64.b64encode(ct).decode()}).encode()
     st, _ = http("POST", "/bus/" + peer_bid, body=payload)
-    print("Verstuurd naar bus", peer_bid, "(counter", counter + ")" if st == 200 else "FOUT " + str(st))
+    print("Verstuurd naar bus", peer_bid, "(counter", str(counter) + ")" if st == 200 else "FOUT " + str(st))
 
 def recv(own_bid):
     s = load_state()

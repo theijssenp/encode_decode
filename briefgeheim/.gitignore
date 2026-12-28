@@ -6,3 +6,4 @@ server_ed25519.key
 matrix.bin
 server.log
 __pycache__/
+testrun/
