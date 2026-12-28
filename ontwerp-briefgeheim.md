@@ -1,0 +1,290 @@
+# BRIEFGEHEIM — Protocolontwerp v0.2 (ontwerp, niet geïmplementeerd)
+
+**Status:** ontwerpschets · 28 december 2026 · Pieter Theijssen  
+**Werknaam:** Briefgeheim (nog te verifiëren of de naam vrij is)  
+**Kies:** Optie A — Matrix openbaar op :8472
+
+## 1. Ideaan
+
+Twee mensen die elkaar **niet kennen** willen versleuteld communiceren.  
+Ze vinden elkaar via een **publiek Known kanaal**: poort **8472/TCP**.  
+De **matrix** is het dokument dat op die poort staat: protocol-
+specificatie + deKnown startgegevens waarmee twee onbekenden een  
+gedeelde sleutel kunnen afleiden — zonder dat een derde die sleutel  
+kan lezen.
+
+**Kernprincipe:** ontdekking is publiek, communicatie is anoniem.
+
+## 1.5 Rechtsgrondslag — AVG-conformiteit
+
+Briefgeheim is **geboren uit de AVG**, niet ondanks de AVG. De drei
+zuilen:
+
+1. **Dataminimalisatie (art. 5.1.c AVG):** het protocol verzamelt
+   bewust géén persoonsgegevens — geen accounts, geen IP-logging,
+   geen gespreksinhoud, geen metadata-links. Een dienst die per
+   design geen persoonsgegevens verwerkt, valt grotendeels buiten
+   de verwerkingsplicht.
+
+2. **Privacy by design en by default (art. 25 AVG):** anonymiteit is
+   *ingebouwd* in de architectuur (naamloze bussen, random timing,
+   ciphertext-only opslag) — niet een instelbare optie achteraf.
+
+3. **Transparantie (art. 12-14 AVG):** de matrix is publiek,
+   documenteerbaar dokument — "dit instrument bestaat voor
+   privacy-bescherming van communicatie tussen natuurlijke
+   personen."
+
+**Kern:** Art. 17 AVG ("recht op vergetelheid") geldt voor
+persoonsgegevens. Ciphertext zonder sleutel is dat niet. Een bus met
+versleutelde inhoud is *geen* persoonsgegeven bij de operator —
+net zolang als de sleutel(noit) daar komt.
+
+**Verdediging in één zin:**
+> "Het systeem verwerkt geen persoonsgegevens bij de operator;
+> privacy-by-design is de kern van het ontwerp."
+
+## 2. Twee kanalen, twee veiligheidsniveaus
+
+```
+┌─────────────────────────────────────────────────────────┐
+│ KANAAL 1: Ontdekking (:8472) — PUBLIC, Known         │
+│ "Hier is de matrix. Wie dit leest, weet hoe het werkt" │
+│ ➜ Iedereen kan dit lezen, dus GEEN vertrouwelijkheid   │
+└─────────────────────────────────────────────────────────┘
+                         ⬇
+┌─────────────────────────────────────────────────────────┐
+│ KANAAL 2: Communicatie — BLINDE OPSLAGTANK             │
+│ "A en B praten met elkaar"                             │
+│ ➜ Niemand mag zien wie, wanneer, hoeveel               │
+└─────────────────────────────────────────────────────────┘
+```
+
+## 3. Deelnemers en rollen
+
+| Rol | Wat |
+|---|---|
+| **Matrix-server** | Host de matrix op :8472. Staatsloos, geenaccounts, **geen IP-logging**, **geen metadata-link** tussen bussen en personen. |
+| **Deelnemer** | Download de matrix, leid sleutel af, zendt/ontvangt berichten via **naamloze bussen**. |
+| **Ontmoeting** | Optioneel: twee deelnemers spreken af elkaar een keer "van aangezicht" te kennen (QR / fingerprint) om MITM uit te sluiten. |
+
+## 4. Het protocol in drei fasen
+
+### Fase A — Vindting (:8472, publiek Known)
+- Deelnemer opent TCP verbinding naar hetKnown adres op poort 8472.
+- Server beantwoordt de **matrix**: een vast, ondertekend dokument.
+- De matrix bevat:
+  1. **Protocolversie** + curve-parameters (X25519).
+  2. **ServerKnown pubkey** (de "brievenbus-sleutel").
+  3. Uitleg + hash van de matrix zelf (integriteit).
+- **Anonymiteit:** de server logt **geen** IP-adressen, **geen** connection-timing, **geen** wie-wat-waar. Alleen de matrix zelf isKnown; de server weet niet *wie* hem downloadt.
+
+### Fase B — Sleutelopbouw via **naamloze bussen**
+Twee deelnemers A en B, die elkaars adres niet kennen:
+
+1. **Busadres verkrijgen:**
+   - A vraagt de server om een **willekeurig busnummer** (bijv. `x7k2m9`).
+   - B doet hetzelfde voor `y3n5p8`.
+   - De server kent **geen** link tussen busnummer en A/B's echte identiteit.
+
+2. **Eenmalige keypair per gesprek (echefase):**
+   - A genereert (aPriv, aPub), B genereert (bPriv, bPub).
+
+3. **Sleuteluitwisseling via bussen:**
+   - APlaatst zijn **aPub** in bus `x7k2m9`.
+   - APlaatst (via eenKnown kanaal, bijv. QR) zijn busadres `x7k2m9` aan B.
+   - BPlaatst zijn **bPub** in bus `y3n5p8`.
+   - BPlaatst een **antwoord** (zijn bPub) in A's bus `x7k2m9`.
+
+4. **Gedeelde secrets afleiden:**
+   - S_AB = X25519(aPriv, bPub) = X25519(bPriv, aPub)
+   - S_A-S = X25519(aPriv, serverPub) (optioneel, richting matrix-server)
+
+5. **Sleutel-afleiding:**
+   - K = HKDF(S_AB, info="briefgeheim-v1") → 256-bit gesprekssleutel.
+
+6. **Verificatie:**
+   - Beide partijen tonen elkaars **sleutelvingerafdruk** (SHA-256 van K, eerste 12 tekens).
+   - Komt de fingerprint overeen → geen antara tussen.
+
+**Wat de server ziet:** "bus x7k2m9 heeft inhoud" + "bus y3n5p8 heeft inhoud".  
+**Wat de server NIET ziet:** dat x7k2m9 en y3n5p8 aan dezelfde twee mensen toebehoren.
+
+### Fase C — Communicatie (triple-layer XOR met gesprekssleutel K)
+- Berichten worden versleuteld met **triple-layer XOR** (encode_decode v2-algoritme), maar met K (de ECDH-afgeleide sleutel).
+- Per bericht: optioneel nieuwe nonce/zout-afgeleide sub-sleutel (K_tx, K_rx uit HKDF met richting-info).
+- Berichten kunnen againsKnown kanaal (e-mail, chat, QR, USB) worden verstuurd — het protocolSpecifics geen transport.
+
+## 5. Wat "matrix" concreet is
+
+Een klein, ondertekend dokument (`.bin` of JSON + signature):
+
+```
+matrix.bin
+├─ magic:        "BRFGMX1"
+├─ version:      1
+├─ curve:        X25519
+├─ serverPubkey: <32 bytes>        (de brievenbus)
+├─ matrixHash:   SHA-256(...)      (integriteit)
+├─ signature:    Ed25519(matrix, serverPriv)  (echtheid server)
+└─ doc:          protocol-uitleg (menselijk leesbaar, genest)
+```
+
+De **signature** is cruciaal: anders kan een antara een valse matrix plaatsen.
+
+## 6. Anonymiteit: drie lagen
+
+| Laag | Wat | Bescherming |
+|---|---|---|
+| **Identiteit** | Geen accounts, geen e-mail, geen IP-logging | Niemand weet *wie* de bussen zijn |
+| **Adres** | Willekeurige busnummers, eenmalig | Bus `x7k2m9` says nothing about A |
+| **Verkeer** | Ciphertext + timing-obfuscation | Server ziet *dát* er iets is, niet *wat* of *tussen wie* |
+
+## 7. Beveiligingsanalyse (eerlijk)
+
+| Aanval | Beschermd? | Opmerking |
+|---|---|---|
+| Afluisteren gesprek | ✅ | ECDH + triple-XOR; server ziet alleen "er zijn bussen" |
+| Valse matrix (MITM op ontdekking) | ⚠️ gedeeltelijk | Mitigatie = signature + fingerprint-verificatie |
+| Replay | ✅ | Nonce per bericht; session-ids uniek |
+| Metadata-analyse (bus-links) | ✅ | Server ziet GEEN link tussen bussen en personen |
+| Timing-analyse | ⚠️ | Mitigatie: willekeurige delays + cover traffic |
+| Kwantum (harvest-now-decrypt-later) | ⚠️ | X25519 is klassiek ECC; upgrade-pad ML-KEM+X25519 hybrid |
+## 7.5 Dynamische sleutelrotatie (ratchet)
+
+### Het probleem met statische sleutels
+Als A en B één vaste gesprekssleutel K gebruiken:
+- Als die sleutel lekt → **alles** wat ooit verstuurd is, is gelekt.
+- Er is geen "voorwaarts veiligheid" (forward secrecy).
+
+### De oplossing: ratchet met random timing
+Net als bij Double Ratchet (Signal):
+
+1. **Initieel gesprek:** A en B leiden K af via ECDH (fase B).
+2. **Elk bericht:**
+   - Genereer een **nieuwe willekeurige nonce** (random in tijd).
+   - Leid een **nieuwe sub-sleutel** K_n = HKDF(K, nonce) af.
+   - Versleut het bericht met K_n (triple-layer XOR).
+   - **Vernietig** K na gebruik (of bewaar alleen voor verdere afleiding).
+3. **Timing-variabiliteit:**
+   - De nonce-tijd is **niet voorspelbaar** (random delay).
+   - Dit voorkmt timing-analyse ("A en B praten elke ochtend om 9:00").
+
+### Maximale tijd tussen berichten
+- Configureerbaar: bijv. **max 24 uur** tussen berichten.
+- Als B langer niet reageert:
+  - A kan een **nieuw gesprek** starten (nieuwe ECDH-uitwisseling).
+  - Of: de oude session verloopt en requires een "herontmoeting".
+
+### Voordeel
+- Een gelekte sub-sleutel lekt **alleen dat ene bericht**, niet het hele gesprek.
+- Timing-analyse wordt bemoeilijkt door random delays.
+- Past bij jouw OTP-filosofie: elke "brief" heeft zijn eigen willekeurige component.
+
+
+
+**Eerlijke beperking:** de server weet *dát* er bussen zijn, maar niet *wie* ze zijn of *wie met wie* praat. Voor "niet-herleidbaar" is dit acceptabel — de link tussen bus en persoon is verbroken.
+
+## 7.6 Resilientie: als :8472 wereldwijd dicht is
+
+**Uitgangspunt:** de matrix is klein (enkele KB) en ZELFSTANDIG —
+die kun je via *elk* kanaal meenemen. Het protocol is
+transport-agnostisch: discoverie is éénmalig nodig, daarna leven
+de gesprekspartners op hun busaddresses. Zelfs als :8472 sterft,
+lopen bestaande gesprekken verder.
+
+### De fallback-ladder (van eenvoudig naar robuust)
+
+| Niveau | Alternatief | Sterkte |
+|---|---|---|
+| 1 | **Meerpoort-mirrors:** dezelfde matrix op :8472, :8473, :9472... De client bevat een seed-lijst en probeert ze dermate tot een van ze open is. | Eenvoudig; omzeilt poortspecifieke blokkade, niet IP-blokkade |
+| 2 | **Web-mirror (HTTPS :443):** matrix ook served via hodc.nl/encode_decode (of elk known domein). Poort 443 is zelden geblokkeerd. | Makkelijk; vereist dat het domein zelf bereikbaar blijft |
+| 3 | **Tor-hidden-service (.onion):** matrix-server draait ook achter Tor. Censuur-bestendig by design. | Sterkste technical optie; participants moeten Tor gebruiken |
+| 4 | **Out-of-band bootstrap:** matrix uitwisselen via e-mail, USB, QR, post — de ultieme fallback. | Altijd möglich (het is maar een klein dokument); traag |
+
+### Twee fases distinct
+
+1. **Nieuwe peers vinden** (discoverie): ladder 1-4 hierboven.
+2. **Bestaande gesprekken voortzetten:** busaddresses opnieuw
+   kenbaar maken via sidechannel (QR, e-mail, once) — de
+   sleuteluitwisseling hoeft niet via :8472.
+
+### Ontwerpprincipe
+
+- De client bevat **geen vaste poort** maar een **seed-lijst**
+  (meerdere adressen + poorten + Tor onion + web-URL).
+- De matrix-zelf vermeldt in zijn header welke alternatieven
+  gelden (zodat de matrix zelf-zich kan verspreiden).
+- **Fail-open:** als geen enkel kanaal werkt, blijft de
+  encryptie-laag (triple-XOR) gewoon bruikbaar via sidechannel —
+  alleen de *automatische* discoverie faalt.
+
+## 8. Poort 8472 — operationeel
+
+- **Status nu:** er luistart momenteel niets op :8472 (gecheckt).
+- **Toekomstig:** een staatsloze, resource-lichte server (bijv. Python/TCP) die alleen:
+  1. `GET /matrix` → matrix.bin (public, cacheable)
+  2. `POST /bus/<id>` →Plaatst versleutelde payload in bus (geen opslag van metadata)
+  3. `GET /bus/<id>` →Haalt payload uit bus (na aflevering verwijdert)
+- **Poortkeuze:** 8472 is willekeurig maar "eigen" — goed.
+- **Firewall:** poort alleen openen zolang de server draait.
+
+## 9. "Contact request"
+
+Het contactverzoek is de **eerste boodschap** na sleutelopbouw:
+
+```
+┌─────────────────────────────────────────────┐
+│ CONTACT REQUEST (versleuteld, triple-XOR)   │
+├─────────────────────────────────────────────┤
+│ van:      <naamloze session-id>             │
+│ aan:      <session-id van ontvanger>        │
+│ bericht:  "Ik hoor je op de matrix.         │
+│           Sleutels: <vingerafdruk A>        │
+│           Wil je praten?"                   │
+│ ondertekening: Ed25519(sessionPriv)         │
+└─────────────────────────────────────────────┘
+```
+
+- **Anoniem:** geen e-mail, geen telefoon, geen adres.
+- **Ondertekend:** de ontvanger weet dat het van de session-id-affaire komt.
+- **Ontvangst:** via dezelfde :8472-relay, of sidechannel (QR/USB).
+
+## 10. De vier keuzes, in gewone taal
+
+### 10.1 Quantum-resistentie: wat is het wél en wél niet?
+- **De XOR-laag is quantum-resistent.** Symmetrische encryptie met een
+  echte willekeurige sleutel is informeel zeker — een quantumcomputer
+  breekt XOR niet zonder de sleutel (OTP-principe).
+- **De sleutelafspraak in fase B is dat-niet.** X25519 (ECDH) en
+  Ed25519 worden door Shor's algoritme gebroken: een
+  quantumcomputer rekent de privésleutel uit publieke sleutels en kan
+  zo eerdere berichten teruglezen ("harvest now, decrypt later").
+- **Fix: hybrid** — ML-KEM naast X25519. Als ML-KEMlater tékt, blijft
+  X25519 staan; omgekeerd ook. Veilig in beide werelden.
+
+### 10.2 Keuzes + aanbeveling
+
+| # | Keuze | Opties | Aanbeveling |
+|---|---|---|---|
+| 1 | Sleutellevensduur | vast (OTP) of per gesprek | **Per gesprek** — beter mengsel veiligheid/eenvoud; één lekende permanente sleutelCost alles |
+| 2 | Busadres-uitwisseling | via server (eenvoudig) of sidechannel (QR/once) | **QR/once** — anoniemer, past bij briefgeheim |
+| 3 | Berichtopslag | stateless of wachtrij | **Wachtrij** — échte bus: bericht blijft liggen tot opponent ophaalt |
+| 4 | Quantum | ML-KEM hybrid nu of later | **Hybrid nu** — kost weinig, ervaring is er al (OTP-werk okt 2026) |
+
+Bijzonder bij 1: als je kiest voor een *permanente* sleutel (jouw
+OTP-idee), dan is de hybrid-ML-KEM-laag extra belangrijk — want een
+gelekte permanente sleutel is voor altijd gelekt.
+
+## 11. Volgende stappen (wanneer jij wil)
+
+1. Beslis de 4 ontwerpkeuzes hierboven.
+2. Schrijf het protocol-dokument (matrix.bin-specificatie) uit.
+3. Bouw een **minimale** referentie-implementatie (één server, twee CLI-clients).
+4. Test met een dreigingsmodel-explicit document.
+
+---
+
+*Dit dokument is een ontwerpschets, geen implementatie. Geen code,  
+geen poort geopend. Niets staat vast tot jij de keuzes hierboven hebt  
+gemaakt.*
