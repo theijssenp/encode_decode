@@ -1,0 +1,8 @@
+# runtime-data — hoort niet in git
+cli_state.json
+bussen/
+pubkeys/
+server_ed25519.key
+matrix.bin
+server.log
+__pycache__/
