@@ -324,4 +324,4 @@ tot er iemand anders bijkomt. Een leeg netwerk is dodelijk; één node
 
 *Dit dokument bevat een werkend referentie-prototype (`briefgeheim/server.py` +  
 `client.py` in deze repo, poort 8472, roundtrip geverifieerd). De  
-productie-hardening (ratchet, fallback-ladder, ML-KEM-hybrid) remains ontwerp.*
+productie-hardening (ratchet, fallback-ladder, ML-KEM-hybrid) blijft ontwerp.*
