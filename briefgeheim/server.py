@@ -119,15 +119,20 @@ def handle(conn):
                 body += conn.recv(4096)
             body = body[:clen]
             if valid_id(bid):
-                (BUS_DIR / bid).write_bytes(body)
+                bdir = BUS_DIR / bid
+                bdir.mkdir(exist_ok=True)
+                slot = bdir / f"{time.time_ns():019d}"
+                slot.write_bytes(body)
                 conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
             else:
                 conn.sendall(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
         elif method == "GET" and target.startswith("/bus/"):
             bid = target[5:]
             if valid_id(bid):
-                p = BUS_DIR / bid
-                if p.exists():
+                bdir = BUS_DIR / bid
+                files = sorted(bdir.glob("*")) if bdir.is_dir() else []
+                if files:
+                    p = files[0]  # oudste eerst — FIFO-wachtrij
                     body = p.read_bytes()
                     p.unlink()
                     conn.sendall(b"HTTP/1.1 200 OK\r\n"
@@ -154,7 +159,13 @@ def janitor():
         for d in (BUS_DIR, PUB_DIR):
             for f in d.iterdir():
                 try:
-                    if now - f.stat().st_mtime > BUS_TTL:
+                    if f.is_dir():
+                        for sub in f.iterdir():
+                            if now - sub.stat().st_mtime > BUS_TTL:
+                                sub.unlink()
+                        if not any(f.iterdir()):
+                            f.rmdir()
+                    elif now - f.stat().st_mtime > BUS_TTL:
                         f.unlink()
                 except Exception:
                     pass

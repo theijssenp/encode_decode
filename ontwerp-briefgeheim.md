@@ -115,6 +115,49 @@ Twee deelnemers A en B, die elkaars adres niet kennen:
 - Per bericht: optioneel nieuwe nonce/zout-afgeleide sub-sleutel (K_tx, K_rx uit HKDF met richting-info).
 - Berichten kunnen againsKnown kanaal (e-mail, chat, QR, USB) worden verstuurd — het protocolSpecifics geen transport.
 
+## 4.5 De communicatieroute — end-to-end
+
+Het volledige pad van "ik vind jouw bus" tot "jij leest mijn bericht", zoals
+geïmplementeerd in `briefgeheim/server.py` + `client.py` (referentie, v0.3).
+
+### Route-overzicht
+
+| Stap | Wie | Route | Wat gebeurt er | Wat ziet de server |
+|---|---|---|---|---|
+| 0 | beide | — (out-of-band) | bus-id's uitwisselen: QR, USB, telefoon, in het echt | niets |
+| 1 | beide | `POST /pubkey/<bus>` | eigen X25519-pubkey publiceren | bus-id ↔ pubkey (zichtbaar) |
+| 2 | A | `GET /pubkey/<B>` | B's pubkey ophalen | "A vraagt B's sleutel op" (metadata) |
+| 3 | A | lokaal | ECDH(A_priv, B_pub) → shared; HKDF(shared, ctr) → gesprekssleutel K | niets |
+| 4 | A | `POST /bus/<B>` | ciphertext `{v, from, ctr, nonce, ct}` in B's **wachtrij** | "er kwam iets voor B" (geen inhoud) |
+| 5 | B | `GET /bus/<B>` | **oudste** bericht uit wachtrij (FIFO); server verwijdert het | "B haalde zijn bus leeg" |
+| 6 | B | `GET /pubkey/<from>` | pubkey van afzender → ECDH met eigen priv → decrypteren met K | "B vraagt afzender's sleutel op" |
+
+De counter (`ctr`) reist **mee in het payload**, dus de ontvanger raadt nooit:
+ elk bericht kan met de juiste sleutel gelezen worden, ongeacht de volgorde
+ waarin buses geleegd worden.
+
+### Twee eerlijke waarheden
+
+1. **De bus is blind voor inhoud, niet voor metadata.** De server ziet dát er
+   berichten naar bus X gaan, wannéér, en van welk IP. Wat hij níet ziet: de
+   inhoud (ciphertext) en wie erachter bus X zit.
+2. **Bus-id's komen out-of-band.** De matrix is géen peer-directory; het is
+   de server-verklaring ("ik ben de matrix, hier is mijn ondertekening").
+   Hoe A en B elkaars bus-id krijgen is een mensenklus: QR, USB-stick,
+   telefoon, of iemand die zijn bus deelt.
+
+### Open punten (bewust nog niet opgelost in v0.3)
+
+- **Verzender-authenticatie:** het `from`-veld is zelf-verklaard; een
+  aanvaller kan beweren van A af te komen. Fix: Ed25519-signatuur op elk
+  bericht (signing wordt al gebruikt voor de matrix, sectie 5).
+- **Trust-on-first-use:** B vertrouwt de pubkey die de server voor A't geeft.
+  Een malicious server kan dissimuleren (MITM). Fix: vingerafdruk (SHA-256)
+  out-of-band vergelijken — dezelfde techniek als de encode_decode-app
+  al gebruikt.
+- **Eén bus = één gesprek.** Groepen: nieuwe bus per gesprek (past bij het
+  ratchet-idee uit 7.5).
+
 ## 5. Wat "matrix" concreet is
 
 Een klein, ondertekend dokument (`.bin` of JSON + signature):
@@ -224,8 +267,9 @@ lopen bestaande gesprekken verder.
 - **Status nu:** `server.py` draait lokaal op :8472 en de roundtrip (matrix → publish → send → recv) is geverifieerd. Externe bereikbaarheid: deze machine zit achter NAT — poort 8472 is níét van buitenaf bereikbaar; vereist port-forward of een VPS/Tor-mirror (zie 7.6).
 - **Toekomstig:** een staatsloze, resource-lichte server (bijv. Python/TCP) die alleen:
   1. `GET /matrix` → matrix.bin (public, cacheable)
-  2. `POST /bus/<id>` →Plaatst versleutelde payload in bus (geen opslag van metadata)
-  3. `GET /bus/<id>` →Haalt payload uit bus (na aflevering verwijdert)
+  2. `GET/POST /pubkey/<id>` → X25519-pubkey per bus publiceren/opvragen
+  3. `POST /bus/<id>` →Plaatst versleutelde payload in bus (geen opslag van metadata)
+  4. `GET /bus/<id>` →Haalt payload uit bus (na aflevering verwijdert)
 - **Poortkeuze:** 8472 is willekeurig maar "eigen" — goed.
 - **Firewall:** poort alleen openen zolang de server draait.
 

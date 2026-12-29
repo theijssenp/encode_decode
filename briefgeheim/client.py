@@ -65,6 +65,14 @@ def derive_key(shared, counter):
                 salt=shared + counter.to_bytes(8, "big"),
                 info=b"briefgeheim-v1").derive(shared)
 
+def derive_nonce(shared, counter):
+    """Nonce deterministisch afleiden uit (shared, counter) — beide kanten
+    kunnen die onafhankelijk berekenen; random nonces zijn onbruikbaar
+    omdat de ontvanger ze niet kent."""
+    return HKDF(algorithm=hashes.SHA256(), length=12,
+                salt=shared + counter.to_bytes(8, "big"),
+                info=b"briefgeheim-nonce-v1").derive(shared)
+
 def send(peer_bid, message):
     s = load_state()
     if not s:
@@ -82,10 +90,9 @@ def send(peer_bid, message):
     save_state(s)
     key = derive_key(shared, counter)
     aead = ChaCha20Poly1305(key)
-    nonce = secrets.token_bytes(12)
+    nonce = derive_nonce(shared, counter)
     ct = aead.encrypt(nonce, message.encode(), None)
-    payload = json.dumps({"v": 1, "from": my_bid,
-                          "nonce": base64.b64encode(nonce).decode(),
+    payload = json.dumps({"v": 1, "from": my_bid, "ctr": counter,
                           "ct": base64.b64encode(ct).decode()}).encode()
     st, _ = http("POST", "/bus/" + peer_bid, body=payload)
     print("Verstuurd naar bus", peer_bid, "(counter", str(counter) + ")" if st == 200 else "FOUT " + str(st))
@@ -105,12 +112,14 @@ def recv(own_bid):
     if st != 200:
         print("Kan peer-pubkey niet ophalen"); return
     shared = my_priv.exchange(X25519PublicKey.from_public_bytes(peer_pub))
-    # counter uit eigen state (de peer teltown eigen counter; wij gebruiken
-    # de counter die bij het ontvangen hoort — hier: de laatste gebruikte)
-    key = derive_key(shared, s[own_bid].get("recv_counter", 1))
+    # counter reist mee in het payload — geen gokwerk, ook bij berichten
+    # die in willekeurige volgorde binnenkomen
+    ctr = int(d.get("ctr", s[own_bid].get("recv_counter", 1)))
+    key = derive_key(shared, ctr)
+    nonce = derive_nonce(shared, ctr)
     aead = ChaCha20Poly1305(key)
-    msg = aead.decrypt(base64.b64decode(d["nonce"]), base64.b64decode(d["ct"]), None).decode()
-    s[own_bid]["recv_counter"] = s[own_bid].get("recv_counter", 1) + 1
+    msg = aead.decrypt(nonce, base64.b64decode(d["ct"]), None).decode()
+    s[own_bid]["recv_counter"] = max(s[own_bid].get("recv_counter", 1), ctr + 1)
     save_state(s)
     print("Ontvangen van", peer_bid + ":", msg)
 
