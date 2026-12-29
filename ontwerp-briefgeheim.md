@@ -300,6 +300,30 @@ vertrouwd via de out-of-band bootstrap. De sig op het bericht waarborgt dat
 de *inhoud* van de zender komt; het pakket waarborgt *welke* sleutel daarbij
 hoort. Twee verschillende whereborgen — geen cirkel.
 
+### Volgorde: signatuur vóór encryptie (geen dubbele versleuteling)
+
+De signatuur is GEEN tweede versleuteling. De lay-out van het protocol is
+onveranderd gebleven — jouw triple-layer-XOR met gesprekssleutel K staat
+nog steeds volledig Intakt. De signatuur is één extra stap VÓÓR de
+versleuteling:
+
+```
+msg ‖ ctr ──► [Ed25519 sign: sig] ──► (msg ‖ ctr ‖ sig)
+                                            │
+                                            ▼
+                              ChaCha20-Poly1305 (één encryptie-laag)
+                                            │
+                                            ▼
+                                  ciphertext {v, ctr, ct} ──► bus
+```
+
+- **Encryptie-then-sign** is de industry standard (Signal, WhatsApp, TLS):
+  je versleutelt EERST en tekent dan de ciphertext, zodat aanvallers niet
+  kunnen zien hoe groot/soortig berichten zijn.
+- De bus ziet nog steeds precies wat hij altijd al zag: ciphertext.
+- Er is maar één encryptie-laag; de signatuur is integriteits-bewijs,
+  geen versleuteling.
+
 ## 8. Poort 8472 — operationeel
 
 - **Status nu:** `server.py` draait lokaal op :8472 en de roundtrip (matrix → publish → send → recv) is geverifieerd. Externe bereikbaarheid: deze machine zit achter NAT — poort 8472 is níét van buitenaf bereikbaar; vereist port-forward of een VPS/Tor-mirror (zie 7.6).
