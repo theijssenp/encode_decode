@@ -118,19 +118,20 @@ Twee deelnemers A en B, die elkaars adres niet kennen:
 ## 4.5 De communicatieroute — end-to-end
 
 Het volledige pad van "ik vind jouw bus" tot "jij leest mijn bericht", zoals
-geïmplementeerd in `briefgeheim/server.py` + `client.py` (referentie, v0.3).
+geïmplementeerd in `briefgeheim/server.py` + `client.py` (referentie, v0.4 —
+met verweven Ed25519-signatuur, zie hieronder).
 
 ### Route-overzicht
 
 | Stap | Wie | Route | Wat gebeurt er | Wat ziet de server |
 |---|---|---|---|---|
 | 0 | beide | — (out-of-band) | bus-id's uitwisselen: QR, USB, telefoon, in het echt | niets |
-| 1 | beide | `POST /pubkey/<bus>` | eigen X25519-pubkey publiceren | bus-id ↔ pubkey (zichtbaar) |
-| 2 | A | `GET /pubkey/<B>` | B's pubkey ophalen | "A vraagt B's sleutel op" (metadata) |
-| 3 | A | lokaal | ECDH(A_priv, B_pub) → shared; HKDF(shared, ctr) → gesprekssleutel K | niets |
-| 4 | A | `POST /bus/<B>` | ciphertext `{v, from, ctr, nonce, ct}` in B's **wachtrij** | "er kwam iets voor B" (geen inhoud) |
+| 1 | beide | `POST /pubkey/<bus>` | eigen **keypakket** `{x: X25519-pub, e: Ed25519-pub}` publiceren | bus-id ↔ keypakket (zichtbaar) |
+| 2 | A | `GET /pubkey/<B>` | B's keypakket ophalen | "A vraagt B's pakket op" (metadata) |
+| 3 | A | lokaal | ECDH(A_priv, B_pub) → shared; nonce = HKDF(shared, ctr, B_e_pub) | niets |
+| 4 | A | lokaal | signeren: `sig = Ed25519_sign(A_e_priv, msg‖ctr)` → binnenwerk = `msg‖ctr‖sig` → ChaCha20-Poly1305 → ciphertext `{v, ctr, ct}` in B's **wachtrij** | "er kwam iets voor B" (geen inhoud, **geen afzender-ID**) |
 | 5 | B | `GET /bus/<B>` | **oudste** bericht uit wachtrij (FIFO); server verwijdert het | "B haalde zijn bus leeg" |
-| 6 | B | `GET /pubkey/<from>` | pubkey van afzender → ECDH met eigen priv → decrypteren met K | "B vraagt afzender's sleutel op" |
+| 6 | B | lokaal | round-robin over bekende pakketten: ECDH → nonce → decrypteren → **Ed25519_verify(B_e_pub, sig, msg‖ctr)** vóór levering | niets |
 
 De counter (`ctr`) reist **mee in het payload**, dus de ontvanger raadt nooit:
  elk bericht kan met de juiste sleutel gelezen worden, ongeacht de volgorde
@@ -138,19 +139,26 @@ De counter (`ctr`) reist **mee in het payload**, dus de ontvanger raadt nooit:
 
 ### Twee eerlijke waarheden
 
-1. **De bus is blind voor inhoud, niet voor metadata.** De server ziet dát er
-   berichten naar bus X gaan, wannéér, en van welk IP. Wat hij níet ziet: de
-   inhoud (ciphertext) en wie erachter bus X zit.
+1. **De bus is blind voor inhoud én afzender, niet voor metadata.** De server
+   ziet dát er berichten naar bus X gaan, wannéér, en van welk IP. Wat hij
+   níet ziet: de inhoud (ciphertext), de afzender (geen `from`-veld meer in
+   het payload) en wie erachter bus X zit. Traffic-analysis blijft however
+   mogelijk (timing/volume) — zie 7.6.
 2. **Bus-id's komen out-of-band.** De matrix is géen peer-directory; het is
    de server-verklaring ("ik ben de matrix, hier is mijn ondertekening").
    Hoe A en B elkaars bus-id krijgen is een mensenklus: QR, USB-stick,
    telefoon, of iemand die zijn bus deelt.
 
-### Open punten (bewust nog niet opgelost in v0.3)
+### Opgelost in v0.4: verweven Ed25519-signatuur
 
-- **Verzender-authenticatie:** het `from`-veld is zelf-verklaard; een
-  aanvaller kan beweren van A af te komen. Fix: Ed25519-signatuur op elk
-  bericht (signing wordt al gebruikt voor de matrix, sectie 5).
+- ~~Verzender-authenticatie~~ → **opgelost.** Elk bericht draagt een
+  Ed25519-signatuur over `msg‖ctr`; de ontvanger verifieert vóór levering
+  met de `e`-pub uit het keypakket. Het plaintext `from`-veld is
+  verdwenen: de afzender is alleen nog af te leiden uit het keypakket
+  (out-of-band bootstrap via `client.py connect <bus>`).
+
+### Open punten (blijvend)
+
 - **Trust-on-first-use:** B vertrouwt de pubkey die de server voor A't geeft.
   Een malicious server kan dissimuleren (MITM). Fix: vingerafdruk (SHA-256)
   out-of-band vergelijken — dezelfde techniek als de encode_decode-app
@@ -262,6 +270,36 @@ lopen bestaande gesprekken verder.
   encryptie-laag (triple-XOR) gewoon bruikbaar via sidechannel —
   alleen de *automatische* discoverie faalt.
 
+## 7.7 Verweven signatuur (v0.4)
+
+**Het probleem:** in v0.3 stond het bus-ID (`from`) als plaintext in het
+payload. Dat is (a) een metadata-lek — de server kon zien wie er berichtte —
+en (b) zelf-verklaard: een aanvaller kon beweren van A af te komen.
+
+**De oplossing:** elk bericht wordt gesigneerd met de Ed25519-sleutel van
+de bus-eigenaar, en het keypakket bevat twee pubkeys:
+
+- `x` — X25519 (ECDH): gesprekssleutel K, alleen voor versleuteling
+- `e` — Ed25519 (signatuur): authenticiteit, alleen voor ondertekening
+
+Het binnenwerk vóór encryptie is `msg ‖ ctr ‖ sig`, waar
+`sig = Ed25519_sign(e_priv, msg ‖ ctr)`. De nonce wordt afgeleid uit
+`(shared, ctr, e_pub van de ontvanger)` — beide kanten leiden die
+onafhankelijk af, dus er gaat geen nonceplaintext mee.
+
+**Wat de server nog ziet:** dát er berichten naar bus X gaan, wannéér, en van
+welk IP. Wat hij níet ziet: de inhoud, de afzender, en de sleutels.
+
+**Bootstrap:** de eerste ontvangst vergt dat de ontvanger het keypakket van
+de zender kent. Dat gebeurt out-of-band (`client.py connect <bus>` haalt het
+op de server en bewaart het in de state). Trust-on-first-use blijft een
+open punt (zie 4.5).
+
+**Circularity-check:** het keypakket wordt niet zélf gesigneerd; het wordt
+vertrouwd via de out-of-band bootstrap. De sig op het bericht waarborgt dat
+de *inhoud* van de zender komt; het pakket waarborgt *welke* sleutel daarbij
+hoort. Twee verschillende whereborgen — geen cirkel.
+
 ## 8. Poort 8472 — operationeel
 
 - **Status nu:** `server.py` draait lokaal op :8472 en de roundtrip (matrix → publish → send → recv) is geverifieerd. Externe bereikbaarheid: deze machine zit achter NAT — poort 8472 is níét van buitenaf bereikbaar; vereist port-forward of een VPS/Tor-mirror (zie 7.6).
@@ -367,5 +405,6 @@ tot er iemand anders bijkomt. Een leeg netwerk is dodelijk; één node
 ---
 
 *Dit dokument bevat een werkend referentie-prototype (`briefgeheim/server.py` +  
-`client.py` in deze repo, poort 8472, roundtrip geverifieerd). De  
-productie-hardening (ratchet, fallback-ladder, ML-KEM-hybrid) blijft ontwerp.*
+`client.py` in deze repo, poort 8472, roundtrip geverifieerd, v0.4 met  
+verweven Ed25519-signatuur). De productie-hardening (volledige ratchet,  
+fallback-ladder, ML-KEM-hybrid) blijft ontwerp.*
