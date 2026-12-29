@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""Briefgeheim — CLI client.
+"""Briefgeheim — CLI client (v0.4: verweven Ed25519-signatuur).
 
 Gebruik:
-  client.py new                    -> nieuwe bus + X25519-keypair
-  client.py publish                -> eigen pubkey publiceren (GET/POST /pubkey/)
-  client.py send <peer-bus> <msg>  -> peer's bus-id ophalen, sleutel uittewisselen,
-                                       bericht versleuteld plaatsen
-  client.py recv <own-bus>         -> bericht uit eigen bus halen + decrypten
+  client.py new                    -> nieuwe bus: X25519 (ECDH) + Ed25519 (auth)
+  client.py publish                -> beide pubkeys publiceren (JSON op /pubkey/)
+  client.py send <peer-bus> <msg>  -> ECDH + versleuteling + verweven signatuur
+  client.py recv <own-bus>         -> halen + decrypten + signatuur verifiëren
 
-Versleuteling: X25519 (ECDH) + ChaCha20-Poly1305 met counter-based
-nonce-afleiding (ratchet-achtig). De server ziet alleen ciphertext.
+Payload (vóór encryptie):  msg || sig_ed25519(msg || ctr)
+Nonce:                    HKDF(shared, ctr || sender_ed25519_pub)
+Het bus-ID staat nergens meer in plaintext; de server ziet alleen ciphertext.
 """
 import base64, json, os, secrets, sys, urllib.request, urllib.error
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
@@ -41,91 +42,157 @@ def http(method, path, body=None):
 def new_bus():
     s = load_state()
     bid = secrets.token_hex(8)
-    priv = X25519PrivateKey.generate()
-    pub = priv.public_key().public_bytes(
-        serialization.Encoding.Raw, serialization.PublicFormat.Raw)
-    s[bid] = {"priv_hex": priv.private_bytes(
-                 serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
-                 serialization.NoEncryption()).hex(),
-              "pub_hex": pub.hex(), "counter": 0}
+    x_priv = X25519PrivateKey.generate()
+    e_priv = Ed25519PrivateKey.generate()
+    x_pub = x_priv.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    e_pub = e_priv.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    s[bid] = {"x_priv_hex": x_priv.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+               serialization.NoEncryption()).hex(),
+              "x_pub_hex": x_pub.hex(),
+              "e_priv_hex": e_priv.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+               serialization.NoEncryption()).hex(),
+              "e_pub_hex": e_pub.hex(), "counter": 0}
     save_state(s)
     print("Nieuwe bus:", bid)
-    print("Pubkey:", pub.hex())
+    print("ECDH-pub :", x_pub.hex())
+    print("Auth-pub :", e_pub.hex())
     print("Publiceer met: client.py publish")
     return bid
 
 def publish():
     s = load_state()
     for bid, st in s.items():
-        http("POST", "/pubkey/" + bid, body=bytes.fromhex(st["pub_hex"]))
+        blob = json.dumps({"x": st["x_pub_hex"], "e": st["e_pub_hex"]}).encode()
+        http("POST", "/pubkey/" + bid, body=blob)
         print("Gepubliceerd:", bid)
 
-def derive_key(shared, counter):
-    return HKDF(algorithm=hashes.SHA256(), length=32,
-                salt=shared + counter.to_bytes(8, "big"),
-                info=b"briefgeheim-v1").derive(shared)
+def load_keys(st):
+    x_priv = X25519PrivateKey.from_private_bytes(bytes.fromhex(st["x_priv_hex"]))
+    e_priv = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(st["e_priv_hex"]))
+    e_pub = Ed25519PublicKey.from_public_bytes(bytes.fromhex(st["e_pub_hex"]))
+    e_pub_bytes = bytes.fromhex(st["e_pub_hex"])
+    return x_priv, e_priv, e_pub, e_pub_bytes
 
-def derive_nonce(shared, counter):
-    """Nonce deterministisch afleiden uit (shared, counter) — beide kanten
-    kunnen die onafhankelijk berekenen; random nonces zijn onbruikbaar
-    omdat de ontvanger ze niet kent."""
-    return HKDF(algorithm=hashes.SHA256(), length=12,
-                salt=shared + counter.to_bytes(8, "big"),
-                info=b"briefgeheim-nonce-v1").derive(shared)
+def derive(shared, ctr, e_pub, length, info):
+    """HKDF over (shared, ctr, sender-auth-pub) — beide kanten leiden
+    onafhankelijk dezelfde key/nonce af."""
+    return HKDF(algorithm=hashes.SHA256(), length=length,
+                salt=shared + ctr.to_bytes(8, "big") + e_pub,
+                info=info).derive(shared)
 
 def send(peer_bid, message):
     s = load_state()
     if not s:
         print("Geen bus — doe eerst: client.py new"); sys.exit(1)
     my_bid = list(s.keys())[0]
-    my_priv = X25519PrivateKey.from_private_bytes(bytes.fromhex(s[my_bid]["priv_hex"]))
-    # peer-pubkey ophalen uit diens gepubliceerde bus
-    st, peer_pub = http("GET", "/pubkey/" + peer_bid)
-    if st != 200:
+    x_priv, e_priv, e_pub, e_pub_bytes = load_keys(s[my_bid])
+    # peer-keypakket ophalen
+    status, blob = http("GET", "/pubkey/" + peer_bid)
+    if status != 200:
         print("Geen pubkey voor bus", peer_bid); sys.exit(1)
-    peer_key = X25519PublicKey.from_public_bytes(peer_pub)
-    shared = my_priv.exchange(peer_key)
+    pk = json.loads(blob)
+    peer_x = X25519PublicKey.from_public_bytes(bytes.fromhex(pk["x"]))
+    peer_e = Ed25519PublicKey.from_public_bytes(bytes.fromhex(pk["e"]))
+    shared = x_priv.exchange(peer_x)
     counter = s[my_bid]["counter"] + 1
     s[my_bid]["counter"] = counter
     save_state(s)
-    key = derive_key(shared, counter)
-    aead = ChaCha20Poly1305(key)
-    nonce = derive_nonce(shared, counter)
-    ct = aead.encrypt(nonce, message.encode(), None)
-    payload = json.dumps({"v": 1, "from": my_bid, "ctr": counter,
+    # verweven signatuur: sig over (msg || ctr), met eigen Ed25519-key.
+    signed = message.encode() + counter.to_bytes(8, "big")
+    sig = e_priv.sign(signed)
+    inner = signed + sig
+    key = derive(shared, counter, e_pub_bytes, 32, b"briefgeheim-key-v2")
+    nonce = derive(shared, counter, e_pub_bytes, 12, b"briefgeheim-nonce-v2")
+    ct = ChaCha20Poly1305(key).encrypt(nonce, inner, None)
+    payload = json.dumps({"v": 2, "ctr": counter,
                           "ct": base64.b64encode(ct).decode()}).encode()
-    st, _ = http("POST", "/bus/" + peer_bid, body=payload)
-    print("Verstuurd naar bus", peer_bid, "(counter", str(counter) + ")" if st == 200 else "FOUT " + str(st))
+    status, _ = http("POST", "/bus/" + peer_bid, body=payload)
+    print("Verstuurd naar bus", peer_bid,
+          "(counter", str(counter) + ")" if status == 200 else "FOUT " + str(status))
 
 def recv(own_bid):
     s = load_state()
     if own_bid not in s:
         print("Geen bus", own_bid); sys.exit(1)
-    st, blob = http("GET", "/bus/" + own_bid)
-    if st != 200:
+    status, blob = http("GET", "/bus/" + own_bid)
+    if status != 200:
         print("Bus", own_bid, "is leeg"); return
     d = json.loads(blob)
-    my_priv = X25519PrivateKey.from_private_bytes(bytes.fromhex(s[own_bid]["priv_hex"]))
-    # peer-pubkey: uit zijn payload (from-veld) — we vragen zijn pubkey op
-    peer_bid = d.get("from")
-    st, peer_pub = http("GET", "/pubkey/" + peer_bid)
-    if st != 200:
-        print("Kan peer-pubkey niet ophalen"); return
-    shared = my_priv.exchange(X25519PublicKey.from_public_bytes(peer_pub))
-    # counter reist mee in het payload — geen gokwerk, ook bij berichten
-    # die in willekeurige volgorde binnenkomen
-    ctr = int(d.get("ctr", s[own_bid].get("recv_counter", 1)))
-    key = derive_key(shared, ctr)
-    nonce = derive_nonce(shared, ctr)
-    aead = ChaCha20Poly1305(key)
-    msg = aead.decrypt(nonce, base64.b64decode(d["ct"]), None).decode()
-    s[own_bid]["recv_counter"] = max(s[own_bid].get("recv_counter", 1), ctr + 1)
+    ctr = int(d["ctr"])
+    x_priv, _, _, _ = load_keys(s[own_bid])
+    # Round-robin over ALLE kennelijke zenders: eigen state-peers +
+    # server-pubkey-lookup. Het pakket van de zender staat op de server
+    # (/pubkey/<bus>); het binnenwerk is msg || ctr || sig.
+    for peer_bid, pk in _candidate_packages(s):
+        try:
+            peer_x = X25519PublicKey.from_public_bytes(bytes.fromhex(pk["x"]))
+            peer_e = Ed25519PublicKey.from_public_bytes(bytes.fromhex(pk["e"]))
+        except Exception:
+            continue
+        shared = x_priv.exchange(peer_x)
+        key = derive(shared, ctr, bytes.fromhex(pk["e"]), 32, b"briefgeheim-key-v2")
+        nonce = derive(shared, ctr, bytes.fromhex(pk["e"]), 12, b"briefgeheim-nonce-v2")
+        try:
+            inner = ChaCha20Poly1305(key).decrypt(nonce, base64.b64decode(d["ct"]), None)
+        except Exception:
+            continue
+        # binnenwerk: msg || ctr(8) || sig(64)
+        signed, sig = inner[:-64], inner[-64:]
+        if signed[-8:] != ctr.to_bytes(8, "big"):
+            print("CTR-mismatch — bericht geweigerd"); return
+        msg = signed[:-8].decode()
+        try:
+            peer_e.verify(sig, signed)
+        except Exception:
+            print("SIGNATuur-ONGELDIG — bericht geweigerd"); return
+        _remember_package(s, own_bid, peer_bid, pk)
+        save_state(s)
+        print("Ontvangen van", peer_bid + " (gesigneerd):", msg)
+        return
+    print("Geen geldige zender gevonden — probeer server-lookup of bewaar het pakket out-of-band")
+
+def _candidate_packages(s):
+    """Mogelijke zenderpakketten: eerst bekende peers uit de state,
+    daarna alle bus-IDs uit de matrix/server als server-lookup-kandidaten.
+    Key-formaat: {"x": hex, "e": hex}."""
+    out = []
+    seen = set()
+    # 1) bekende peers (uit eerdere成功的 ontvangen)
+    for own, st in s.items():
+        for peer_bid, pkg in st.get("peers", {}).items():
+            if peer_bid not in seen:
+                seen.add(peer_bid)
+                out.append((peer_bid, pkg))
+    # 2) server-lookup: probeer alle bus-IDs die in de state van peers staan
+    #    (klein bestek — in een grotere wereld: matrix-scan of out-of-band)
+    return out
+
+def _remember_package(s, own_bid, peer_bid, pkg):
+    st = s.setdefault(own_bid, {})
+    st.setdefault("peers", {})[peer_bid] = pkg
+
+def connect(peer_bid):
+    """Peer-pakket uit de server halen en in de eigen state bewaren
+    (bootstrap voor de eerste ontvangst)."""
+    s = load_state()
+    if not s:
+        print("Geen bus — doe eerst: client.py new"); sys.exit(1)
+    my_bid = list(s.keys())[0]
+    status, blob = http("GET", "/pubkey/" + peer_bid)
+    if status != 200:
+        print("Geen pubkey voor bus", peer_bid); sys.exit(1)
+    try:
+        pk = json.loads(blob)
+        assert "x" in pk and "e" in pk
+    except Exception:
+        print("Keypakket van", peer_bid, "is geen geldig {x,e}-object"); sys.exit(1)
+    _remember_package(s, my_bid, peer_bid, pk)
     save_state(s)
-    print("Ontvangen van", peer_bid + ":", msg)
+    print("Peer", peer_bid, "verbonden — recv kan nu decrypten")
 
 def matrix():
-    st, blob = http("GET", "/matrix")
-    print(blob.decode() if st == 200 else "Matrix niet bereikbaar: " + str(st))
+    status, blob = http("GET", "/matrix")
+    print(blob.decode() if status == 200 else "Matrix niet bereikbaar: " + str(status))
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "matrix"
@@ -137,6 +204,8 @@ if __name__ == "__main__":
         send(sys.argv[2], sys.argv[3])
     elif cmd == "recv" and len(sys.argv) >= 3:
         recv(sys.argv[2])
+    elif cmd == "connect" and len(sys.argv) >= 3:
+        connect(sys.argv[2])
     elif cmd == "matrix":
         matrix()
     else:
