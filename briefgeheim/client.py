@@ -11,7 +11,7 @@ Payload (vóór encryptie):  msg || sig_ed25519(msg || ctr)
 Nonce:                    HKDF(shared, ctr || sender_ed25519_pub)
 Het bus-ID staat nergens meer in plaintext; de server ziet alleen ciphertext.
 """
-import base64, json, os, secrets, sys, urllib.request, urllib.error
+import base64, hashlib, json, os, secrets, sys, urllib.request, urllib.error
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
@@ -194,6 +194,56 @@ def matrix():
     status, blob = http("GET", "/matrix")
     print(blob.decode() if status == 200 else "Matrix niet bereikbaar: " + str(status))
 
+def fingerprint_of(pk):
+    """SHA-256-vingerafdruk van het {x,e}-keypakket, in groepen van 8 hex."""
+    canonical = json.dumps({"x": pk["x"], "e": pk["e"]}, sort_keys=True).encode()
+    h = hashlib.sha256(canonical).hexdigest()
+    return " ".join(h[i:i+8] for i in range(0, len(h), 8))
+
+def trust(peer_bid, out_of_band_fp=None):
+    """Trust-on-first-use fix: haal het keypakket van de server en
+    compareer het met een out-of-band gedeelde vingerafdruk.
+    Zonder out_of_band_fp: TOFU — bewaar het pakket en toon de
+    vingerafdruk om te vergelijken."""
+    s = load_state()
+    if not s:
+        print("Geen bus — doe eerst: client.py new"); sys.exit(1)
+    my_bid = list(s.keys())[0]
+    status, blob = http("GET", "/pubkey/" + peer_bid)
+    if status != 200:
+        print("Geen pubkey voor bus", peer_bid); sys.exit(1)
+    pk = json.loads(blob)
+    if "x" not in pk or "e" not in pk:
+        print("Ongeldig keypakket"); sys.exit(1)
+    fp = fingerprint_of(pk)
+    peers = s[my_bid].setdefault("peers", {})
+    if peer_bid in peers:
+        old_fp = fingerprint_of(peers[peer_bid])
+        if old_fp != fp:
+            print("⚠️  KEY-ROTATIE of -MITM: fingerafprint van", peer_bid, "veranderd!")
+            print("   oud:", old_fp)
+            print("   nieuw:", fp)
+        else:
+            print("Pakket ongewijzigd:", peer_bid)
+            return
+    if out_of_band_fp is not None:
+        if fp.replace(" ", "") != out_of_band_fp.replace(" ", "").lower():
+            print("❌ VINGERAFPRINT-KOMT-NIET-OVEREEN — bericht geweigerd, Bus", peer_bid, "IS NIET VERTRouwd")
+            print("   server zegt:", fp)
+            print("   out-of-band:", out_of_band_fp)
+            sys.exit(2)
+        peers[peer_bid] = pk
+        save_state(s)
+        print("✓ Out-of-band geverifieerd — Bus", peer_bid, "is trusted")
+        return
+    # TOFU: bewaar wat de server zei, toon fingerprint voor outside compare
+    peers[peer_bid] = pk
+    save_state(s)
+    print("TOFU: pakket van", peer_bid, "bewaard. Vergelijk deze vingerafdruk out-of-band:")
+    print("   ", fp)
+    print("   Later: client.py trust", peer_bid, "<vingerafdruk> om te bevestigen.")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "matrix"
     if cmd == "new":
@@ -208,5 +258,7 @@ if __name__ == "__main__":
         connect(sys.argv[2])
     elif cmd == "matrix":
         matrix()
+    elif cmd == "trust" and len(sys.argv) >= 4:
+        trust(sys.argv[2], sys.argv[3])
     else:
         print(__doc__)

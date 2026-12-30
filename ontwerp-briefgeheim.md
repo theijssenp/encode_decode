@@ -1,4 +1,6 @@
 Invalid environment variable name evaluates to an empty string: !HERMES_CRON_AUTO_DELIVER_*, !HERMES_SESSION_*
+Invalid environment variable name evaluates to an empty string: !HERMES_CRON_AUTO_DELIVER_*, !HERMES_SESSION_*
+Invalid environment variable name evaluates to an empty string: !HERMES_CRON_AUTO_DELIVER_*, !HERMES_SESSION_*
 # BRIEFGEHEIM — Protocolontwerp v0.3 (ontwerp + referentie-implementatie)
 
 **Status:** werkend prototype · 29 december 2026 · Pieter Theijssen  
@@ -158,12 +160,20 @@ De counter (`ctr`) reist **mee in het payload**, dus de ontvanger raadt nooit:
   verdwenen: de afzender is alleen nog af te leiden uit het keypakket
   (out-of-band bootstrap via `client.py connect <bus>`).
 
-### Open punten (blijvend)
+### Opgelost in v0.4: trust-on-first-use + vingerafdrukverificatie
 
-- **Trust-on-first-use:** B vertrouwt de pubkey die de server voor A't geeft.
-  Een malicious server kan dissimuleren (MITM). Fix: vingerafdruk (SHA-256)
-  out-of-band vergelijken — dezelfde techniek als de encode_decode-app
-  al gebruikt.
+- **Trust-on-first-use:** ~~open punt~~ → **opgelost.** `client.py trust
+  <bus> [vingerafdruk]` implementeert TOFU: het eerste contact bewaart het
+  server-antwoord en toont de SHA-256-vingerafdruk van het keypakket
+  (`{x,e}`, canoniek JSON, gesorteerde keys). Vergelijk die out-of-band
+  (QR, telefoon, in het echt). Met `client.py trust <bus> <fp>` wordt de
+  fingerprint **geforceerd**: komt het server-pakket niet overeen (key-rotatie
+  óf MITM), dan exit(2) en wordt het bericht geweigerd. Wijziging aan een
+  bestaand pakket wordt expliciet als `KEY-ROTATIE of -MITM` gemeld.
+- **Circularity-check:** het keypakket wordt niet zélf gesigneerd; het wordt
+  vertrouwd via de out-of-band bootstrap. De sig op het bericht waarborgt dat
+  de *inhoud* van de zender komt; de fingerprint waarborgt *welke* sleutel
+  daarbij hoort. Twee verschillende waarborgen — geen cirkel.
 - **Eén bus = één gesprek.** Groepen: nieuwe bus per gesprek (past bij het
   ratchet-idee uit 7.5).
 
