@@ -41,7 +41,7 @@ def http(method, path, body=None):
 
 def new_bus():
     s = load_state()
-    bid = secrets.token_hex(8)
+    bid = secrets.token_hex(16)
     x_priv = X25519PrivateKey.generate()
     e_priv = Ed25519PrivateKey.generate()
     x_pub = x_priv.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
@@ -80,6 +80,14 @@ def derive(shared, ctr, e_pub, length, info):
                 salt=shared + ctr.to_bytes(8, "big") + e_pub,
                 info=info).derive(shared)
 
+def derive_pair(shared, ctr, peer_e_pub, length):
+    """Één afleiding voor zowel send() als recv(): salt = shared || ctr ||
+    peer-e_pub (de auth-pub van de ANDERE partij). Beide kanten leiden
+    exact dezelfde key/nonce af."""
+    return HKDF(algorithm=hashes.SHA256(), length=length,
+                salt=shared + ctr.to_bytes(8, "big") + peer_e_pub,
+                info=b"briefgeheim-pair-v3").derive(shared)
+
 def send(peer_bid, message):
     s = load_state()
     if not s:
@@ -101,12 +109,18 @@ def send(peer_bid, message):
     signed = message.encode() + counter.to_bytes(8, "big")
     sig = e_priv.sign(signed)
     inner = signed + sig
-    key = derive(shared, counter, e_pub_bytes, 32, b"briefgeheim-key-v2")
-    nonce = derive(shared, counter, e_pub_bytes, 12, b"briefgeheim-nonce-v2")
+    # salt = shared || ctr || ONTVANGER-e_pub: beide kanten leiden
+    # onafhankelijk dezelfde sleutel/nonce af (recv() gebruikt pk["e"]).
+    key = derive_pair(shared, counter, bytes.fromhex(pk["e"]), 32)
+    nonce = derive_pair(shared, counter, bytes.fromhex(pk["e"]), 12)
     ct = ChaCha20Poly1305(key).encrypt(nonce, inner, None)
     payload = json.dumps({"v": 2, "ctr": counter,
                           "ct": base64.b64encode(ct).decode()}).encode()
     status, _ = http("POST", "/bus/" + peer_bid, body=payload)
+    if status == 200:
+        # peer-bus onthouden, zodat recv() dit pakket kan relateren
+        _remember_package(s, my_bid, peer_bid, pk)
+        save_state(s)
     print("Verstuurd naar bus", peer_bid,
           "(counter", str(counter) + ")" if status == 200 else "FOUT " + str(status))
 
@@ -130,8 +144,8 @@ def recv(own_bid):
         except Exception:
             continue
         shared = x_priv.exchange(peer_x)
-        key = derive(shared, ctr, bytes.fromhex(pk["e"]), 32, b"briefgeheim-key-v2")
-        nonce = derive(shared, ctr, bytes.fromhex(pk["e"]), 12, b"briefgeheim-nonce-v2")
+        key = derive_pair(shared, ctr, bytes.fromhex(pk["e"]), 32)
+        nonce = derive_pair(shared, ctr, bytes.fromhex(pk["e"]), 12)
         try:
             inner = ChaCha20Poly1305(key).decrypt(nonce, base64.b64decode(d["ct"]), None)
         except Exception:
@@ -163,13 +177,29 @@ def _candidate_packages(s):
             if peer_bid not in seen:
                 seen.add(peer_bid)
                 out.append((peer_bid, pkg))
-    # 2) server-lookup: probeer alle bus-IDs die in de state van peers staan
-    #    (klein bestek — in een grotere wereld: matrix-scan of out-of-band)
+    # 2) server-lookup: candidate bus-IDs die in de eigen state als
+    #    "bekende bussen" staan (uit eerdere connect/publish-sessies).
+    #    In een grotere wereld: matrix-scan of out-of-band exchange.
+    for own, st in s.items():
+        for peer_bid in st.get("known_bussen", []):
+            if peer_bid not in seen:
+                seen.add(peer_bid)
+                status, blob = http("GET", "/pubkey/" + peer_bid)
+                if status == 200:
+                    try:
+                        pkg = json.loads(blob)
+                        if "x" in pkg and "e" in pkg:
+                            out.append((peer_bid, pkg))
+                    except Exception:
+                        pass
     return out
 
 def _remember_package(s, own_bid, peer_bid, pkg):
     st = s.setdefault(own_bid, {})
     st.setdefault("peers", {})[peer_bid] = pkg
+    kb = st.setdefault("known_bussen", [])
+    if peer_bid not in kb:
+        kb.append(peer_bid)
 
 def connect(peer_bid):
     """Peer-pakket uit de server halen en in de eigen state bewaren
@@ -238,6 +268,9 @@ def trust(peer_bid, out_of_band_fp=None):
         return
     # TOFU: bewaar wat de server zei, toon fingerprint voor outside compare
     peers[peer_bid] = pk
+    kb = s[my_bid].setdefault("known_bussen", [])
+    if peer_bid not in kb:
+        kb.append(peer_bid)
     save_state(s)
     print("TOFU: pakket van", peer_bid, "bewaard. Vergelijk deze vingerafdruk out-of-band:")
     print("   ", fp)

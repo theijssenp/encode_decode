@@ -1,6 +1,5 @@
 Invalid environment variable name evaluates to an empty string: !HERMES_CRON_AUTO_DELIVER_*, !HERMES_SESSION_*
 Invalid environment variable name evaluates to an empty string: !HERMES_CRON_AUTO_DELIVER_*, !HERMES_SESSION_*
-Invalid environment variable name evaluates to an empty string: !HERMES_CRON_AUTO_DELIVER_*, !HERMES_SESSION_*
 # BRIEFGEHEIM — Protocolontwerp v0.3 (ontwerp + referentie-implementatie)
 
 **Status:** werkend prototype · 29 december 2026 · Pieter Theijssen  
@@ -429,6 +428,42 @@ Nederlandse naam.
 Draai zelf je eerste node, publiceer je busadres, gebruik het zolang
 tot er iemand anders bijkomt. Een leeg netwerk is dodelijk; één node
 + één gebruiker is al een protocol.
+
+## 12.5 Scope-beslissingen 1.0 & promotie
+
+### De naam blijft: Briefgeheim
+De naam is het verhaal: geen merk, een begrip. Het project hoeft niet
+te preken — het doet wat het zegt.
+
+### Tagline
+> **De server weet niets. Jij wel.**
+
+### Scope-beslissingen (wat 1.0 wél en níét is)
+| # | Beslissing | Keuze | Waarom |
+|---|---|---|---|
+| Q1 | Forward secrecy (Double Ratchet) | **Niet in 1.0** — §7 documenteert "geen forward secrecy" als expliciet offer | Consistent met "geen redundante lagen"; ratchet wordt 1.1 |
+| Q2 | Sleutels at rest | **Plaintext (0600)**, dreigingsmodel: cliënt-machine is trust-domain | Eerlijk en eenvoudig; geen keyring-afhankelijkheid |
+| Q3 | Levering | **Best-effort met 24u-TTL** + expliciete "bericht verlopen"-melding | ACK/retry zou metadata vereisen — schendt de zero-metadata-belofte |
+| Q4 | Berichttype | **Alleen tekst, max 64 KB** | Bestanden = buiten scope; chunking is een eigen协议-thema |
+| Q5 | Devices | **Één bus = één sleutelpaar**, device-wissel = nieuwe identiteit (gedocumenteerd) | Multi-device is een 1.x-thema |
+| Q6 | Web-of-trust | **TOFU is het enige verplichte pad**; web-of-trust = aanbevolen praktijk, geen 1.0-code | §10.5: ontdekking publiek, communicatie anoniem |
+| Q7 | Server-beheer | **Draai je eigen server** is een 1.0-acceptatie-criterium; géén federatie | Federatie = metadata-stromen, tegengesteld aan het ontwerp |
+
+### Promotieverhaal (één alinea, voor README en Show HN)
+> Andere protocollen vragen je: *wie wil je spreken?*
+> Briefgeheim vraagt: *wie durft te zwijgen?*
+>
+> De server weet niets. Niet wie, niet wanneer, niet hoe lang. Geen
+> metadata, geen profiel, geen bewijs dat er berichten circuleren. Wat
+> je zegt, blijft bij wie het says bestemd is — niet omdat we het
+> beloven, maar omdat de architectuur het niet toestaat. En nee: geen
+> phonebook, geen federatie-directory, geen "voor het gemak"-bus. Het
+> moment dat je één keer metadata verzamelt "voor later", is het
+> moment dat je het Signal-verhaal herhaalt.
+
+### De toon is de marketing
+Geen hype, geen "revolutionair". Nuchter, exact, eerlijk. Een protocol
+dat zegt waar het stopt is betrouwbaarder dan één dat alles belooft.
 
 ## 10.5 Design philosophy — de luxe van een schone bladzijde
 
