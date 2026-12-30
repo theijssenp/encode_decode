@@ -1,3 +1,4 @@
+Invalid environment variable name evaluates to an empty string: !HERMES_CRON_AUTO_DELIVER_*, !HERMES_SESSION_*
 # BRIEFGEHEIM — Protocolontwerp v0.3 (ontwerp + referentie-implementatie)
 
 **Status:** werkend prototype · 29 december 2026 · Pieter Theijssen  
@@ -418,6 +419,74 @@ Nederlandse naam.
 Draai zelf je eerste node, publiceer je busadres, gebruik het zolang
 tot er iemand anders bijkomt. Een leeg netwerk is dodelijk; één node
 + één gebruiker is al een protocol.
+
+## 10.5 Design philosophy — de luxe van een schone bladzijde
+
+Briefgeheim is gebouwd in december 2026, **zonder legacy en zonder
+netwerk-effect-dwang**. Dat is een zeldzaam timing-venster, en het moet
+expliciet worden vastgelegd — want dit venster is niet(een geschenk)(het is
+een raam). Drie krachten kunnen het sluiten: adoptie-dwang (gebruikers
+difteren functionaliteit af), scope creep ("maar één publieke lobby
+toevoegen"), en de tyrannie van de gebruiker (echte mensen met echte
+behoeften).
+
+### Waarom dit een luxe is: de trade-offs van anderen
+
+| Systeem | Gebeurde historische context | Trade-off die **moest** worden gemaakt |
+|---|---|---|
+| **Signal** (2014) | Bestaande gebruikerbase, merk, investeerders. Alternatief "hoe vind ik elkaar?" was al ingevuld: *telefoonnummer*. | Alle metadata-volgen kwamen daaruit: wie wanneer inlogde, wie wie kende. Signal kon niet terugkeren naar anonymity-first — het had geen keuze. |
+| **Matrix** | Wou wél anoniem, maar federation-dwong tot een global directory-model. Homeserver-users zijn zichtbaar voor de federatie. | Dat is geen designfout, dat is historische erfenis. De discoverability-basis was al besmet voordat het protocol ontworpen werd. |
+| **PGP** (1995) | Web of trust was de enige discoverability-mogelijkheid. Het werkte, maar schaalde nooit. | Geen directory = kleine netwerken. Maar: het had ook geen server die metadata kon verzamelen. |
+
+### Wat Briefgeheim heeft dat zij niet hadden
+
+1. **Geen legacy identifiers.** Bus-ID kan vanaf dag één worden ontworpen
+   (pubkey-afgeleid, zero-metadata). Geen bestaande user-base die je moet
+   respecteren of migreren.
+2. **Crypto-fundament in plaats van trust-infrastructure.** Ed25519 staat
+   al in de pipeline; signatuur-trust kost geen nieuwe infrastructuur —
+   het is het bewijs dat "ik ken dit bus-ID".
+3. **AVG-houding vóór de eerste byte code.** §1.5 is geschreven voordat de
+   server draaide. De meesten ontwerpen functionaliteit en denken ensuite na
+   over wat het onthult.
+4. **Geen netwerk-effect-dwang.** Briefgeheim moet niemand overhalen te
+   migreren. Het kan falen of slagen op zijn eigen verdiensten — of het nu
+   adopteert, is niet de maatstaf voor of het *goed* ontworpen is.
+
+### De expliciete keuze: geen publieke rendezvous
+
+Een publieke lobby-bus zou de enige manier zijn om "iedereen kan iedereen
+vinden" op te lossen — maar hetoffer de kern Principe §1.5 weg: het
+Creëert een metadata-bron (wie bestaat, wannéér actief). De server wordt
+een bewakingsdoel, en de AVG-verdediging verdampt.
+
+**Dus:** discoverability komt uit **key-distributie**, niet uit een
+server-side directory:
+- **Out-of-band default:** bus-ID via QR, mondeling, of andere trusted
+  channel. Nul metadata op de server.
+- **Web-of-trust optioneel (v0.4):** Ed25519-ondertekende peer-cards,
+  doorgegeven via wie dan ook. De trust zit in de key-distributie.
+- **Bus-ID = hash van pubkey (optioneel):** het ID isn't apart secret
+  meer; iedereen kan verifiëren dat een ID bij een key hoort. Dit maakt
+  publicatie zonder trust mogelijk, maar de server blijft blind.
+
+### Wat weoffer, en wat we krijgen
+
+| We offeren op | We krijgen |
+|---|---|
+| "Iedereen kan iedereen vinden" zonder enige uitwisseling | Out-of-band contact vereist — maar: nul server-side metadata |
+| Snel adoptie (publieke directory = makkelijker start) | Langzaam, maar: elke gebruiker die er is, is er *vrijwillig* — zonder trade-off |
+| Makkelijker "social discovery" (zoals een publiek forum) | Discovery via vertrouwen — een netwerk dat groeit via key-exchange, niet via reclame |
+
+### De open vraag
+
+Deze sectie legt vast **waarom** Briefgeheim er zo uitziet. De **technische**
+uitwerking van web-of-trust (of de beslissing om dat uit te stellen naar
+v0.4) staat nog open — zie §11 (Volgende stappen).
+
+Maar de philosophy staat vast: **ontdekking is publiek, communicatie is
+anoniem, en de server blijft een domme opslagtank.** Dat is niet
+onderhandelbaar — het is het complete ontwerp.
 
 ## 11. Volgende stappen (wanneer jij wil)
 
